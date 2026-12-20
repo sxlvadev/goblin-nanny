@@ -1,0 +1,11 @@
+package-as: GoblinNanny
+
+enable-nolib-creation: no
+
+ignore:
+  - README.md
+  - CHANGELOG.md
+  - LICENSE
+  - .github
+  - .gitignore
+  - docs

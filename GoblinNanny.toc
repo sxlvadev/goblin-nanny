@@ -1,0 +1,23 @@
+## Interface: 16001, 120107, 120200
+## Title: Goblin Nanny
+## IconTexture: Interface\AddOns\GoblinNanny\media\icon
+## Notes: Checklist da sessao, lembrete de cidade, timer de pausa e alarme pra bater nos pulls.
+## Notes-enUS: Session goal checklist, town reminders, break timer and an alarm to keep hitting during pulls.
+## Notes-enGB: Session goal checklist, town reminders, break timer and an alarm to keep hitting during pulls.
+## Notes-deDE: Sitzungsziele, Stadterinnerungen, Pausentimer und ein Alarm, damit du beim Pull weiter draufhaust.
+## Notes-frFR: Objectifs de session, rappels en ville, minuteur de pause et alarme pour continuer à taper pendant les pulls.
+## Notes-esES: Objetivos de sesión, avisos en la ciudad, temporizador de pausas y alarma para seguir pegando en los pulls.
+## Notes-esMX: Objetivos de sesión, avisos en la ciudad, temporizador de pausas y alarma para seguir pegando en los pulls.
+## Notes-ruRU: Цели на сессию, напоминания в городе, таймер перерывов и сигнал, чтобы не стоять без дела в бою.
+## Notes-zhCN: 本次目标清单、城内提醒、休息计时，以及战斗中发呆时的警报。
+## Notes-zhTW: 本次目標清單、城內提醒、休息計時，以及戰鬥中發呆時的警報。
+## Notes-koKR: 접속 목표 체크리스트, 도시 알림, 휴식 타이머, 전투 중 멍때림 알람.
+## Notes-itIT: Obiettivi della sessione, promemoria in città, timer per le pause e allarme per non restare fermo nei pull.
+## Author: sxlvadev
+## Version: @project-version@
+## X-Curse-Project-ID: 1888355
+## SavedVariables: GoblinNannyDB
+## SavedVariablesPerCharacter: GoblinNannyCharDB
+
+Locales.lua
+GoblinNanny.lua

@@ -1,0 +1,26 @@
+# Goblin Nanny
+
+**Helping you deal with ADHD while you play.** A World of Warcraft addon for **WoW Forever**: a strict but caring goblin nanny who keeps you on task.
+
+![Goblin Nanny](docs/logo.png)
+
+## Features
+- **Session checklist:** list up to 4 goals when you log in and tick them off on a movable panel.
+- **Pull alarm:** 3 seconds idle in combat → red pulsing screen, angry nanny and raid warning sound.
+- **Town reminders:** repair, class trainer on even levels, bags almost full.
+- **Quest turn-in alerts** near where you picked up finished quests.
+- **"Still there?"** reminder when standing still in the open world, and an hourly **break** reminder.
+- 10 languages. Commands: `/nanny` (or `/foco`).
+
+![Pull alarm](docs/pull-alarm.png)
+
+## Install
+Get it on [CurseForge](https://www.curseforge.com/wow/addons/goblin-nanny), or download this repository and copy it to
+`World of Warcraft/_forever_/Interface/AddOns/GoblinNanny`.
+
+## Development
+- `GoblinNanny.lua`: the addon. `Locales.lua`: translations (ptBR is the source text).
+- Releases are built with [BigWigs Packager](https://github.com/BigWigsMods/packager): pushing a tag like `v1.2.0` packages the addon and uploads it to CurseForge (needs the `CF_API_KEY` repository secret).
+
+## License
+All Rights Reserved. See [LICENSE](LICENSE).
