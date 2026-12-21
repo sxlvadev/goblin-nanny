@@ -12,7 +12,7 @@
 - **"Still there?"** reminder when standing still in the open world, and an hourly **break** reminder.
 - **Plans:** long-term goals saved per character; send one to today's list with a click.
 - **Activity reminders:** idle at a vendor, trainer, bank, mailbox, auction house or profession window, or waiting too long for a group.
-- **Settings window:** gear on the panel or `/nanny config`. The panel can be minimized.
+- **Settings window:** gear on the panel or just `/nanny`. The panel can be minimized.
 - **Fully localized in 10 languages:** English, Português, Deutsch, Français, Español, Русский, 简体中文, 繁體中文, 한국어, Italiano. The nanny scolds you in each of them, with jokes adapted to the language.
 - Commands: `/nanny` (or `/foco`).
 

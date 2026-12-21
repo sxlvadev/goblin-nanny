@@ -9,7 +9,7 @@
 - Unfinished turn-ins are remembered every 30 minutes in a single line, at most 3 times per quest (adjustable)
 - Alerts never cover the screen during combat, except the pull alarm
 - New: minimize button on the goal panel
-- New: settings window (gear on the panel or `/nanny config`)
+- New: settings window (gear on the panel or just `/nanny`; `/nanny help` lists the commands)
 - New: Plans, a long-term goal list saved per character (`/nanny plans`), with a button to send a plan to today's list
 - New: reminders when you sit idle at a vendor, trainer, bank, mailbox or auction house
 - New: reminder when a profession window is open but nothing is being crafted

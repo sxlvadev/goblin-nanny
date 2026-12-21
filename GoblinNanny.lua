@@ -118,7 +118,7 @@ do
   local MIDIA = "Interface\\AddOns\\GoblinNanny\\media\\"
   -- largura / altura de cada desenho (as texturas são quadradas)
   local POSES = {
-    entrada = 0.6678, pull = 0.815, cidade = 0.7487, bracos = 0.6499,
+    entrada = 0.6678, tutorial = 0.6649, pull = 0.815, cidade = 0.7487, bracos = 0.6499,
     bolsa = 0.6833, quest = 0.6671, pausa = 0.6611,
   }
   local TAMANHOS = { 0.62, 0.76, 0.90 } -- da altura da tela
@@ -357,7 +357,7 @@ do
 
   -- Um passo do tutorial; entre passos ela só troca a fala, sem piscar
   function baba.passo(fala, passo, passos)
-    local it = { fala = fala, pose = "entrada", grande = true, tut = true, passo = passo, passos = passos, fim = passo == passos }
+    local it = { fala = fala, pose = "tutorial", grande = true, tut = true, passo = passo, passos = passos, fim = passo == passos }
     if baba.atual and baba.atual.tut and not baba.saindo then
       baba.atual = it
       montar(it)
@@ -2225,7 +2225,7 @@ end)
 local function ajuda()
   msg(L.HELP_HEADER)
   print("  /nanny tutorial  - " .. L.TUT_TITLE)
-  print("  /nanny config  - " .. L.CFG_TITLE)
+  print("  /nanny  - " .. L.CFG_TITLE)
   print("  /nanny " .. L.CMD_PLANS .. "  - " .. L.PLANS_TITLE)
   print(L.HELP_OBJ)
   print(L.HELP_INFO)
@@ -2300,7 +2300,7 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     janelas.tutorial()
   elseif cmd == "planos" then
     janelas.abrirPlanos()
-  elseif cmd == "config" then
+  elseif cmd == "config" or cmd == "" then -- /nanny sozinho abre as configurações
     janelas.abrirConfig()
   elseif cmd == "info" then
     abrirBoasVindas()
