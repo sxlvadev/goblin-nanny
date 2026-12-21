@@ -2,8 +2,9 @@
 
 ## v1.2
 - New: the nanny now shows up on screen and scolds you herself, in a speech bubble. Giant for the important alerts, small for the rest
-- New: 47 lines with her own personality, picked at random and adapted to all 10 languages
+- New: 53 lines with her own personality, picked at random and adapted to all 10 languages
 - New: choose her size and the side of the screen in the settings
+- Quest alerts now tell apart quests you can turn in right here from finished quests whose turn-in is far away, and name the place
 - Alerts never cover the screen during combat, except the pull alarm
 - New: minimize button on the goal panel
 - New: settings window (gear on the panel or `/nanny config`)

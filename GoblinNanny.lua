@@ -153,7 +153,8 @@ do
     local ok = {}
     for i, t in ipairs(lista) do
       local usaN, usaG = t:find("{n}", 1, true), t:find("{g}", 1, true)
-      if not (usaG and not d.g) and not (usaN and (not d.n or (d.n == 1 and d.plural))) then
+      local usaL = t:find("{l}", 1, true)
+      if not (usaG and not d.g) and not (usaL and not d.l) and not (usaN and (not d.n or (d.n == 1 and d.plural))) then
         table.insert(ok, i)
       end
     end
@@ -1165,7 +1166,10 @@ local function posAtual()
 end
 
 local aceitouEm, logPronto = 0, false
-local avisadoQ = {}
+local avisadoQ = {}      -- último aviso de "é aqui"
+local avisadoLonge = {}  -- último aviso de "é lá em tal lugar"
+local estavaPronta, recemProntas = {}, {}
+local avisarRecemProntas -- definida abaixo
 
 -- Guarda onde cada quest nova foi pega; esquece as que saíram do log
 local function sincronizarQuests()
@@ -1174,6 +1178,8 @@ local function sincronizarQuests()
   local recente = GetTime() - aceitouEm < 3
   for _, q in ipairs(lista) do
     noLog[q.id] = true
+    if q.completa and estavaPronta[q.id] == false then table.insert(recemProntas, q) end
+    estavaPronta[q.id] = q.completa and true or false
     if not cdb.quests[q.id] then
       if recente then
         local m, x, y = posAtual()
@@ -1186,9 +1192,10 @@ local function sincronizarQuests()
   -- Com algum cabeçalho recolhido o log não mostra todas as quests: não apaga nada
   if logPronto and not recolhido then
     for id in pairs(cdb.quests) do
-      if not noLog[id] then cdb.quests[id] = nil end
+      if not noLog[id] then cdb.quests[id] = nil; estavaPronta[id] = nil end
     end
   end
+  if #recemProntas > 0 then avisarRecemProntas() end
 end
 
 local syncAgendado = false
@@ -1196,18 +1203,6 @@ local function agendarSync()
   if syncAgendado then return end
   syncAgendado = true
   C_Timer.After(0.4, function() syncAgendado = false; sincronizarQuests() end)
-end
-
-local function prontasOnde(filtro)
-  local nomes, ids = {}, {}
-  for _, q in ipairs((questsDoLog())) do
-    local r = q.completa and cdb.quests[q.id]
-    if r and not r.semLocal and filtro(r, q) then
-      table.insert(nomes, q.titulo)
-      table.insert(ids, q.id)
-    end
-  end
-  return nomes, ids
 end
 
 local emCombate = false
@@ -1218,60 +1213,121 @@ local function listar(nomes)
   return string.format(L.LIST_MORE, table.concat({ nomes[1], nomes[2], nomes[3] }, ", "), #nomes - 3)
 end
 
+-- Quando o cliente informa o ponto da quest no mapa atual, ele vale mais que o lugar onde ela foi pega
+local function pontosNoMapa(m)
+  local pontos = {}
+  if m and C_QuestLog and C_QuestLog.GetQuestsOnMap then
+    pcall(function()
+      for _, i in ipairs(C_QuestLog.GetQuestsOnMap(m) or {}) do
+        if i.questID and i.x and i.y then pontos[i.questID] = { x = i.x, y = i.y } end
+      end
+    end)
+  end
+  return pontos
+end
+
+-- "perto", "zona" (mesma zona, mas longe) ou "fora" (outra zona ou lugar desconhecido)
+local function distancia(q, m, x, y, pontos)
+  local rq = cdb.quests[q.id]
+  local pt = pontos[q.id] or (rq and rq.mapa == m and rq.x and rq) or nil
+  if pt and x then
+    if math.sqrt((x - pt.x) ^ 2 + (y - pt.y) ^ 2) < db.questRaio then return "perto" end
+    return "zona"
+  end
+  if not rq or rq.semLocal then return "fora" end
+  local sub = GetSubZoneText()
+  if sub and sub ~= "" and rq.sub == sub and rq.zona == GetRealZoneText() then return "perto" end
+  return rq.zona == GetRealZoneText() and "zona" or "fora"
+end
+
+-- Nome do lugar de entrega: "Booty Bay" na mesma zona, "Booty Bay, Stranglethorn Vale" fora dela
+local function lugar(q)
+  local rq = cdb.quests[q.id]
+  if not rq or rq.semLocal or not rq.zona then return nil end
+  if not rq.sub or rq.sub == "" or rq.sub == rq.zona then return rq.zona end
+  if rq.zona == GetRealZoneText() then return rq.sub end
+  return rq.sub .. ", " .. rq.zona
+end
+
+local function nomesDe(lista)
+  local nomes = {}
+  for _, q in ipairs(lista) do table.insert(nomes, q.titulo) end
+  return listar(nomes)
+end
+
+local function falarPerto(lista)
+  if #lista == 0 then return end
+  for _, q in ipairs(lista) do avisadoQ[q.id] = GetTime() end
+  local chat = string.format(L.QUEST_NEAR, nomesDe(lista))
+  if #lista == 1 then
+    baba.avisar("QUEST", "quest", false, { q = lista[1].titulo }, chat)
+  else
+    baba.avisar("QUESTS", "quest", false, { n = #lista }, chat)
+  end
+end
+
+local function falarLonge(lista)
+  if #lista == 0 then return end
+  for _, q in ipairs(lista) do avisadoLonge[q.id] = GetTime() end
+  if #lista == 1 then
+    local q, l = lista[1], lugar(lista[1])
+    baba.avisar("LONGE", "quest", false, { q = q.titulo, l = l },
+      l and string.format(L.QUEST_ZONE_ONE, 1, l, q.titulo) or q.titulo)
+    return
+  end
+  -- várias: o lugar só entra na fala se for o mesmo pra todas
+  local l = lugar(lista[1])
+  for _, q in ipairs(lista) do if lugar(q) ~= l then l = nil; break end end
+  if not l then
+    local z = cdb.quests[lista[1].id]; z = z and z.zona
+    for _, q in ipairs(lista) do
+      local rq = cdb.quests[q.id]
+      if not rq or rq.zona ~= z then z = nil; break end
+    end
+    l = z
+  end
+  baba.avisar("LONGES", "quest", false, { n = #lista, l = l },
+    l and string.format(L.QUEST_ZONE_MANY, #lista, l, nomesDe(lista)) or nomesDe(lista))
+end
+
+-- Entrega aqui do lado (a cada 2 s e ao mudar de subzona)
+local function avisoPerto()
+  if emCombate then avisoLugarPendente = true; return end
+  local m, x, y = posAtual()
+  local pontos, agora, lista = nil, GetTime(), {}
+  for _, q in ipairs((questsDoLog())) do
+    if q.completa and (avisadoQ[q.id] or -1000) < agora - 180 then
+      pontos = pontos or pontosNoMapa(m)
+      if distancia(q, m, x, y, pontos) == "perto" then table.insert(lista, q) end
+    end
+  end
+  falarPerto(lista)
+end
+
+-- Chegou na zona: lembra das entregas daqui que ainda estão longe
 local function avisoZona()
   if emCombate then avisoLugarPendente = true; return end
-  local zona = GetRealZoneText()
-  local nomes, ids = prontasOnde(function(r) return r.zona == zona end)
-  local agora = GetTime()
-  for _, id in ipairs(ids) do avisadoQ[id] = agora end
-  if #nomes > 0 then
-    local completo = string.format(#nomes == 1 and L.QUEST_ZONE_ONE or L.QUEST_ZONE_MANY, #nomes, zona, listar(nomes))
-    if #nomes == 1 then
-      baba.avisar("QUEST", "quest", false, { q = nomes[1] }, completo)
-    else
-      baba.avisar("QUESTS", "quest", false, { n = #nomes }, completo)
-    end
-  end
-end
-
-local ultimoSub = nil
-local function avisoSubzona()
-  if emCombate then avisoLugarPendente = true; return end
-  local sub = GetSubZoneText()
-  if sub == ultimoSub then return end
-  ultimoSub = sub
-  if not sub or sub == "" then return end
-  local agora = GetTime()
-  local nomes = {}
-  for _, q in ipairs((questsDoLog())) do
-    local r = q.completa and cdb.quests[q.id]
-    if r and r.sub == sub and (avisadoQ[q.id] or 0) < agora - 180 then
-      avisadoQ[q.id] = agora
-      table.insert(nomes, q.titulo)
-    end
-  end
-  if #nomes == 1 then
-    baba.avisar("QUEST", "quest", false, { q = nomes[1] }, string.format(L.QUEST_SUBZONE, nomes[1]))
-  elseif #nomes > 1 then
-    baba.avisar("QUESTS", "quest", false, { n = #nomes },
-      string.format(L.QUEST_ZONE_MANY, #nomes, sub, listar(nomes)))
-  end
-end
-
-local function avisoPerto()
   local m, x, y = posAtual()
-  if not (m and x) then return end
-  local agora = GetTime()
+  local pontos, agora, lista = pontosNoMapa(m), GetTime(), {}
   for _, q in ipairs((questsDoLog())) do
-    local r = q.completa and cdb.quests[q.id]
-    if r and r.mapa == m and r.x then
-      local d = math.sqrt((x - r.x) ^ 2 + (y - r.y) ^ 2)
-      if d < db.questRaio and (avisadoQ[q.id] or 0) < agora - 180 then
-        avisadoQ[q.id] = agora
-        baba.avisar("QUEST", "quest", false, { q = q.titulo }, string.format(L.QUEST_NEAR, q.titulo))
-      end
+    if q.completa and (avisadoLonge[q.id] or -1000) < agora - 600
+        and distancia(q, m, x, y, pontos) == "zona" then
+      table.insert(lista, q)
     end
   end
+  falarLonge(lista)
+end
+
+-- Acabou de completar uma quest: se a entrega é longe, diz onde é
+avisarRecemProntas = function()
+  if emCombate then return end -- volta a ser chamada ao sair do combate
+  local m, x, y = posAtual()
+  local pontos, longe = pontosNoMapa(m), {}
+  for _, q in ipairs(recemProntas) do
+    if distancia(q, m, x, y, pontos) ~= "perto" then table.insert(longe, q) end
+  end
+  recemProntas = {}
+  falarLonge(longe)
 end
 
 ---------------------------------------------------------------------------
@@ -1687,7 +1743,6 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     atualizarPainel()
     if db.itens then painel:Show() end
     C_Timer.After(5, function() logPronto = true; sincronizarQuests() end)
-    ultimoSub = GetSubZoneText()
 
   elseif e == "QUEST_ACCEPTED" then
     aceitouEm = GetTime()
@@ -1705,9 +1760,9 @@ ev:SetScript("OnEvent", function(_, e, arg1)
   elseif e == "STOP_AUTOREPEAT_SPELL" then
     autoRepetindo = false; acao()
   elseif e == "ZONE_CHANGED_NEW_AREA" then
-    C_Timer.After(2, function() avisoZona(); avisoSubzona() end)
+    C_Timer.After(2, function() avisoZona(); avisoPerto() end)
   elseif e == "ZONE_CHANGED" or e == "ZONE_CHANGED_INDOORS" then
-    avisoSubzona()
+    avisoPerto()
 
   elseif e == "BAG_UPDATE" then
     agendarBolsa()
@@ -1728,12 +1783,12 @@ ev:SetScript("OnEvent", function(_, e, arg1)
   elseif e == "PLAYER_REGEN_ENABLED" then
     emCombate = false
     baba.combate = false
+    if #recemProntas > 0 then C_Timer.After(1, avisarRecemProntas) end
     pararAlerta()
     agendarBolsa()
     if avisoLugarPendente then
       avisoLugarPendente = false
-      ultimoSub = nil
-      C_Timer.After(1, function() avisoZona(); avisoSubzona() end)
+      C_Timer.After(1, function() avisoZona(); avisoPerto() end)
     end
 
   elseif e == "PLAYER_STARTED_MOVING" then
@@ -1815,17 +1870,17 @@ SlashCmdList.GOBLINNANNY = function(entrada)
   elseif cmd == "obj" then
     abrirEditor()
   elseif cmd == "demo" then
-    -- mostra um aviso de exemplo (1 a 12), pra ver o visual ou tirar print
+    -- mostra um aviso de exemplo (1 a 13), pra ver o visual ou tirar print
     local meta = pendentes()[1] and encurtar(pendentes()[1], 40)
     local D = {
       { "LOGIN", "entrada", true }, { "REPARO", "cidade", true, 62 }, { "TRAINER", "cidade", true, UnitLevel("player") },
       { "CIDADE", "bracos", true, 5 }, { "JANELA", "bracos", true, 2 }, { "LEILAO", "bracos", true, 5 },
       { "PROF", "bracos", true }, { "FILA", "bracos", true, 10 }, { "MUNDO", "bracos", true, 3 },
-      { "QUEST", "quest", false }, { "BOLSA", "bolsa", false, 2 }, { "PAUSA", "pausa", false, 60 },
+      { "QUEST", "quest", false }, { "LONGE", "quest", false }, { "BOLSA", "bolsa", false, 2 }, { "PAUSA", "pausa", false, 60 },
     }
     local d = D[tonumber(resto) or math.random(#D)] or D[1]
     baba.limpar()
-    baba.avisar(d[1], d[2], d[3], { n = d[4], g = meta, q = "Panther Mastery" })
+    baba.avisar(d[1], d[2], d[3], { n = d[4], g = meta, q = "Panther Mastery", l = "Booty Bay" })
     janelas.abrirPlanos()
   elseif cmd == "config" then
     janelas.abrirConfig()
