@@ -12,6 +12,10 @@ local PADRAO = {
   reparoPct   = 90,      -- lembra de reparar se algum item estiver abaixo disso (%)
   bolsaMin    = 4,       -- avisa com esse número de espaços livres ou menos
   desvioMin   = 3,       -- minutos parado no mundo até perguntar; 0 desliga
+  janelaMin   = 2,       -- vendedor, trainer, banco ou correio aberto sem mexer; 0 desliga
+  leilaoMin   = 5,       -- leilão aberto sem mexer; 0 desliga
+  profMin     = 1,       -- janela de profissão aberta sem fabricar; 0 desliga
+  filaMin     = 10,      -- esperando grupo ou fila; 0 desliga
   questRaio   = 0.035,   -- distância (no mapa da zona) pra avisar de quest pronta
 }
 
@@ -225,7 +229,7 @@ pIcone:SetPoint("TOPLEFT", 12, -11)
 local pRotulo = texto(painel, 10, COR.ouro)
 pRotulo:SetPoint("LEFT", pIcone, "RIGHT", 7, 0)
 local pContagem = texto(painel, 10, COR.suave)
-pContagem:SetPoint("TOPRIGHT", -12, -13)
+pContagem:SetPoint("TOPRIGHT", -72, -13)
 pContagem:SetJustifyH("RIGHT")
 
 local pVazio = texto(painel, 13, COR.corpo)
@@ -234,6 +238,42 @@ pVazio:SetWidth(256)
 pVazio:SetText(L.PANEL_EMPTY)
 
 local atualizarPainel -- definida abaixo
+local janelas = {}    -- abrirPlanos, abrirConfig (definidas mais abaixo)
+
+-- Botõezinhos no topo do painel: planos, configurações e minimizar
+local function botaoTopo(xOff, dica, aoClicar)
+  local b = CreateFrame("Button", nil, painel, "BackdropTemplate")
+  b:SetSize(16, 16)
+  b:SetPoint("TOPRIGHT", xOff, -10)
+  caixa(b, FUNDO_CARTAO, BORDA_SUAVE)
+  b:SetScript("OnEnter", function(s)
+    s:SetBackdropBorderColor(1, 0.82, 0, 1)
+    GameTooltip:SetOwner(s, "ANCHOR_TOP")
+    GameTooltip:AddLine(dica)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function(s)
+    s:SetBackdropBorderColor(unpack(BORDA_SUAVE))
+    GameTooltip_Hide()
+  end)
+  b:SetScript("OnClick", aoClicar)
+  return b
+end
+local bMin = botaoTopo(-10, L.TIP_MIN, function()
+  db.minimizado = not db.minimizado
+  atualizarPainel()
+end)
+-- sinal de menos / mais desenhado, pra não depender da fonte de cada idioma
+local bMinH = bMin:CreateTexture(nil, "OVERLAY")
+bMinH:SetColorTexture(1, 0.82, 0, 1)
+bMinH:SetSize(8, 2)
+bMinH:SetPoint("CENTER")
+local bMinV = bMin:CreateTexture(nil, "OVERLAY")
+bMinV:SetColorTexture(1, 0.82, 0, 1)
+bMinV:SetSize(2, 8)
+bMinV:SetPoint("CENTER")
+icone(botaoTopo(-30, L.CFG_TITLE, function() janelas.abrirConfig() end), "Interface\\Icons\\INV_Misc_Gear_01", 14):SetPoint("CENTER")
+icone(botaoTopo(-50, L.PLANS_TITLE, function() janelas.abrirPlanos() end), "Interface\\Icons\\INV_Misc_Note_01", 14):SetPoint("CENTER")
 
 local linhas = {}
 for i = 1, MAX_ITENS do
@@ -297,6 +337,7 @@ atualizarPainel = function()
   local seg = time() - (db.sessaoInicio or time())
   pTempo:SetText(string.format(L.PANEL_SESSION, math.floor(seg / 3600), math.floor(seg % 3600 / 60)))
   local itens = db.itens or {}
+  bMinV:SetShown(db.minimizado and true or false)
 
   if #itens == 0 then
     painel:SetBackdropBorderColor(unpack(BORDA_BRONZE))
@@ -305,9 +346,14 @@ atualizarPainel = function()
     pRotulo:SetTextColor(unpack(COR.suave))
     pContagem:Hide()
     for _, b in ipairs(linhas) do b:Hide() end
-    pVazio:Show()
     pLinha:Hide(); pTempo:Hide(); pDica:Hide()
-    painel:SetHeight(33 + pVazio:GetStringHeight() + 12)
+    if db.minimizado then
+      pVazio:Hide()
+      painel:SetHeight(36)
+    else
+      pVazio:Show()
+      painel:SetHeight(33 + pVazio:GetStringHeight() + 12)
+    end
     return
   end
 
@@ -354,7 +400,14 @@ atualizarPainel = function()
     pDica:Hide()
   end
   pContagem:SetText(feitos .. "/" .. #itens)
-  pContagem:SetShown(#itens > 1)
+  pContagem:SetShown(#itens > 1 or db.minimizado)
+
+  if db.minimizado then
+    for _, b in ipairs(linhas) do b:Hide() end
+    pLinha:Hide(); pTempo:Hide(); pDica:Hide()
+    painel:SetHeight(36)
+    return
+  end
 
   pLinha:ClearAllPoints()
   pLinha:SetPoint("TOPLEFT", painel, "TOPLEFT", 12, y - 2)
@@ -367,8 +420,13 @@ painel:SetScript("OnDragStart", painel.StartMoving)
 painel:SetScript("OnDragStop", function(self)
   self:StopMovingOrSizing()
   if self.SetUserPlaced then self:SetUserPlaced(false) end
-  local p, _, rp, x, y = self:GetPoint()
-  db.pos = { p, rp, x, y }
+  -- ancora pelo topo: ao minimizar, o painel encolhe de baixo pra cima
+  local esq, topo = self:GetLeft(), self:GetTop()
+  if esq and topo then
+    db.pos = { "TOPLEFT", "BOTTOMLEFT", esq, topo }
+    self:ClearAllPoints()
+    self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", esq, topo)
+  end
 end)
 painel:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -476,6 +534,13 @@ eBora:SetPoint("BOTTOMRIGHT", -24, 20)
 local eAgora = botao(editor, 120, 38, L.BTN_NOT_NOW, "secundario", function() fecharEditor() end)
 eAgora:SetPoint("RIGHT", eBora, "LEFT", -10, 0)
 
+local ePlanos = botao(editor, 130, 38, L.PLANS_TITLE, "secundario", function()
+  salvarObjetivo()
+  janelas.abrirPlanos()
+end)
+ePlanos:SetPoint("BOTTOMLEFT", 24, 20)
+ePlanos:SetWidth(math.min(182, math.max(110, math.ceil(ePlanos.txt:GetStringWidth() or 0) + 24)))
+
 local function abrirEditor()
   for i, c in ipairs(campos) do
     local it = db.itens and db.itens[i]
@@ -492,6 +557,211 @@ end
 painel:SetScript("OnMouseUp", function(_, botaoMouse)
   if botaoMouse == "RightButton" then abrirEditor() end
 end)
+
+---------------------------------------------------------------------------
+-- Planos de longo prazo (salvos por personagem)
+---------------------------------------------------------------------------
+do
+  local MAX_PLANOS = 8
+  local f = CreateFrame("Frame", "GoblinNannyPlans", UIParent, "BackdropTemplate")
+  f:SetSize(520, 96 + MAX_PLANOS * 38 + 58)
+  f:SetPoint("CENTER", 0, 40)
+  f:SetFrameStrata("DIALOG")
+  caixa(f, FUNDO_JANELA, BORDA_OURO)
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f:Hide()
+  tinsert(UISpecialFrames, "GoblinNannyPlans")
+
+  local t = texto(f, 18, COR.ouro)
+  t:SetPoint("TOP", 0, -20)
+  t:SetText(L.PLANS_TITLE)
+  local d = texto(f, 11, COR.suave)
+  d:SetPoint("TOPLEFT", 24, -50)
+  d:SetWidth(472)
+  d:SetText(L.PLANS_HINT)
+
+  local linhasP = {}
+  local function pintar(l)
+    l.marca:SetShown(l.ok)
+    l.quadro:SetBackdropBorderColor(unpack(l.ok and BORDA_VERDE or BORDA_OURO))
+    l.campo:SetTextColor(unpack(l.ok and COR.riscado or COR.branco))
+  end
+  local function salvar()
+    local lista = {}
+    for _, l in ipairs(linhasP) do
+      local tx = strtrim(l.campo:GetText() or "")
+      if tx ~= "" then table.insert(lista, { t = tx, ok = l.ok or false }) end
+    end
+    cdb.planos = lista
+  end
+
+  for i = 1, MAX_PLANOS do
+    local l = { ok = false }
+    local y = -84 - (i - 1) * 38
+    l.quadro = CreateFrame("Button", nil, f, "BackdropTemplate")
+    l.quadro:SetSize(18, 18)
+    l.quadro:SetPoint("TOPLEFT", 24, y - 7)
+    caixa(l.quadro, { 0.04, 0.05, 0.06, 1 }, BORDA_OURO)
+    l.marca = l.quadro:CreateTexture(nil, "OVERLAY")
+    l.marca:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    l.marca:SetPoint("CENTER", 1, 0)
+    l.marca:SetSize(24, 24)
+    l.quadro:SetScript("OnClick", function()
+      if strtrim(l.campo:GetText() or "") == "" then return end
+      l.ok = not l.ok
+      pintar(l)
+      salvar()
+    end)
+
+    local c = CreateFrame("EditBox", nil, f, "BackdropTemplate")
+    c:SetSize(350, 32)
+    c:SetPoint("TOPLEFT", 52, y)
+    caixa(c, { 0.04, 0.05, 0.06, 1 }, BORDA_SUAVE)
+    c:SetFont(FONTE, 13, "")
+    c:SetTextInsets(10, 10, 0, 0)
+    c:SetAutoFocus(false)
+    c:SetMaxLetters(100)
+    c:SetScript("OnEditFocusGained", function(s) s:SetBackdropBorderColor(unpack(BORDA_OURO)) end)
+    c:SetScript("OnEditFocusLost", function(s) s:SetBackdropBorderColor(unpack(BORDA_SUAVE)); salvar() end)
+    c:SetScript("OnEscapePressed", function() f:Hide() end)
+    c:SetScript("OnEnterPressed", function() linhasP[i % MAX_PLANOS + 1].campo:SetFocus() end)
+    c:SetScript("OnTabPressed", function() linhasP[i % MAX_PLANOS + 1].campo:SetFocus() end)
+    l.campo = c
+
+    local hoje = botao(f, 84, 32, L.BTN_TODAY, "chip", function()
+      local tx = strtrim(c:GetText() or "")
+      if tx == "" then return end
+      db.itens = db.itens or {}
+      for _, it in ipairs(db.itens) do
+        if it.t == tx then return end
+      end
+      if #db.itens >= MAX_ITENS then msg(L.PLANS_FULL); return end
+      table.insert(db.itens, { t = tx, ok = false })
+      msg(string.format(L.PLANS_ADDED, tx))
+      atualizarPainel()
+      painel:Show()
+    end)
+    hoje:SetPoint("TOPLEFT", 412, y)
+    linhasP[i] = l
+  end
+
+  local ok = botao(f, 120, 38, L.BTN_CLOSE, "primario", function() f:Hide() end)
+  ok:SetPoint("BOTTOMRIGHT", -24, 18)
+  f:SetScript("OnHide", function(self)
+    if self:IsShown() or not cdb then return end
+    salvar()
+  end)
+
+  janelas.abrirPlanos = function()
+    if f:IsShown() then f:Hide(); return end
+    for i, l in ipairs(linhasP) do
+      local it = cdb.planos and cdb.planos[i]
+      l.ok = it and it.ok or false
+      l.campo:SetText(it and it.t or "")
+      l.campo:SetCursorPosition(0)
+      pintar(l)
+    end
+    f:Show()
+  end
+end
+
+---------------------------------------------------------------------------
+-- Configurações
+---------------------------------------------------------------------------
+do
+  -- chave, rótulo, passo, mínimo, máximo, aceita desligar, unidade
+  local NUM = {
+    { "pullSeg",   L.CFG_SEC,     1,  1,  30,  false, "s" },
+    { "cidadeMin", L.CFG_CITY,    1,  1,  120, true,  "min" },
+    { "janelaMin", L.CFG_WINDOW,  1,  1,  60,  true,  "min" },
+    { "leilaoMin", L.CFG_AUCTION, 1,  1,  60,  true,  "min" },
+    { "profMin",   L.CFG_CRAFT,   1,  1,  60,  true,  "min" },
+    { "filaMin",   L.CFG_QUEUE,   1,  1,  120, true,  "min" },
+    { "desvioMin", L.CFG_IDLE,    1,  1,  120, true,  "min" },
+    { "pausaMin",  L.CFG_BREAK,   15, 15, 600, true,  "min" },
+    { "reparoPct", L.CFG_REPAIR,  5,  0,  100, false, "%" },
+    { "bolsaMin",  L.CFG_BAG,     1,  0,  40,  false, "" },
+  }
+  local f = CreateFrame("Frame", "GoblinNannyConfig", UIParent, "BackdropTemplate")
+  f:SetSize(500, 62 + (#NUM + 2) * 34 + 70)
+  f:SetPoint("CENTER", 0, 20)
+  f:SetFrameStrata("DIALOG")
+  caixa(f, FUNDO_JANELA, BORDA_OURO)
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f:Hide()
+  tinsert(UISpecialFrames, "GoblinNannyConfig")
+
+  local t = texto(f, 18, COR.ouro)
+  t:SetPoint("TOP", 0, -20)
+  t:SetText(L.CFG_TITLE)
+
+  local atualizar = {}
+  local y = -58
+  local function linha(rotulo)
+    local r = texto(f, 13, COR.texto)
+    r:SetPoint("TOPLEFT", 24, y - 7)
+    r:SetWidth(310)
+    if r.SetWordWrap then r:SetWordWrap(false) end
+    r:SetText(rotulo)
+    local yy = y
+    y = y - 34
+    return yy
+  end
+
+  for _, op in ipairs({ { "pullAtivo", L.CFG_PULL }, { "pullOverlay", L.CFG_SCREEN } }) do
+    local yy = linha(op[2])
+    local c = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    c:SetSize(26, 26)
+    c:SetPoint("TOPRIGHT", -67, yy)
+    c:SetScript("OnClick", function(s) db[op[1]] = s:GetChecked() and true or false end)
+    table.insert(atualizar, function() c:SetChecked(db[op[1]]) end)
+  end
+
+  for _, op in ipairs(NUM) do
+    local chave, rotulo, passo, minimo, maximo, desliga, un = unpack(op)
+    local yy = linha(rotulo)
+    local valor = texto(f, 13, COR.ouro)
+    valor:SetPoint("TOPRIGHT", -56, yy - 7)
+    valor:SetWidth(76)
+    valor:SetJustifyH("CENTER")
+    local function mostrar()
+      local v = db[chave]
+      valor:SetText((desliga and v == 0) and L.CFG_OFF or (v .. (un == "" and "" or (un == "%" and "%" or " " .. un))))
+    end
+    local function mudar(dir)
+      local v = db[chave]
+      if dir > 0 then
+        v = (v < minimo) and minimo or math.min(maximo, v + passo)
+      else
+        v = v - passo
+        if v < minimo then v = desliga and 0 or minimo end
+      end
+      db[chave] = v
+      if chave == "pausaMin" then db.proxPausa = nil end
+      mostrar()
+    end
+    botao(f, 28, 26, "-", "chip", function() mudar(-1) end):SetPoint("TOPRIGHT", -136, yy)
+    botao(f, 28, 26, "+", "chip", function() mudar(1) end):SetPoint("TOPRIGHT", -24, yy)
+    table.insert(atualizar, mostrar)
+  end
+
+  local ok = botao(f, 120, 38, L.BTN_CLOSE, "primario", function() f:Hide() end)
+  ok:SetPoint("BOTTOMRIGHT", -24, 18)
+
+  janelas.abrirConfig = function()
+    if f:IsShown() then f:Hide(); return end
+    for _, fn in ipairs(atualizar) do fn() end
+    f:Show()
+  end
+end
 
 ---------------------------------------------------------------------------
 -- Tela de boas-vindas
@@ -519,7 +789,7 @@ bMoldura:SetBackdropBorderColor(unpack(BORDA_OURO))
 
 local bOlho = texto(boas, 10, COR.suave)
 bOlho:SetPoint("TOPLEFT", bIcone, "TOPRIGHT", 16, -4)
-bOlho:SetText(L.WELCOME_EYEBROW .. "  ·  V1.1")
+bOlho:SetText(L.WELCOME_EYEBROW .. "  ·  V1.2")
 local bTitulo = texto(boas, 34, COR.ouro)
 bTitulo:SetPoint("TOPLEFT", bOlho, "BOTTOMLEFT", 0, -4)
 bTitulo:SetText("Goblin Nanny")
@@ -902,6 +1172,120 @@ end
 local naCidade = false
 local tQuest = 0
 
+---------------------------------------------------------------------------
+-- Atividades: janela de NPC parada, profissão parada e espera por grupo
+---------------------------------------------------------------------------
+local ativ = { ultimoCraft = -1000, tFila = 0 }
+
+ativ.ABRE = {
+  MERCHANT_SHOW = "W_VENDOR", TRAINER_SHOW = "W_TRAINER", BANKFRAME_OPENED = "W_BANK",
+  MAIL_SHOW = "W_MAIL", AUCTION_HOUSE_SHOW = "W_AUCTION",
+}
+ativ.FECHA = {
+  MERCHANT_CLOSED = "W_VENDOR", TRAINER_CLOSED = "W_TRAINER", BANKFRAME_CLOSED = "W_BANK",
+  MAIL_CLOSED = "W_MAIL", AUCTION_HOUSE_CLOSED = "W_AUCTION",
+}
+ativ.TIPO = {} -- clientes novos avisam por tipo de interação
+do
+  local T = Enum and Enum.PlayerInteractionType
+  if T then
+    for nome, chave in pairs({ Merchant = "W_VENDOR", Trainer = "W_TRAINER", Banker = "W_BANK",
+        MailInfo = "W_MAIL", Auctioneer = "W_AUCTION" }) do
+      if T[nome] then ativ.TIPO[T[nome]] = chave end
+    end
+  end
+end
+
+function ativ.abrir(chave)
+  if chave and ativ.janela ~= chave then
+    ativ.janela, ativ.mexeu, ativ.proxJanela = chave, GetTime(), 0
+  end
+end
+function ativ.fechar(chave)
+  if chave and ativ.janela == chave then ativ.janela = nil end
+end
+function ativ.mexer() -- comprou, vendeu, guardou, pegou correio...
+  ativ.mexeu, ativ.proxJanela = GetTime(), 0
+end
+
+function ativ.esperandoGrupo()
+  if IsInInstance() then return false end
+  local ok, r = pcall(function()
+    if C_LFGList then
+      if C_LFGList.HasActiveEntryInfo and C_LFGList.HasActiveEntryInfo() then return true end
+      if C_LFGList.GetNumApplications then
+        local _, ativas = C_LFGList.GetNumApplications()
+        if (ativas or 0) > 0 then return true end
+      end
+    end
+    if GetLFGMode then
+      for c = 1, NUM_LE_LFG_CATEGORYS or 5 do
+        local modo = GetLFGMode(c)
+        if modo == "queued" or modo == "listed" then return true end
+      end
+    end
+    if GetBattlefieldStatus then
+      for i = 1, (GetMaxBattlefieldID and GetMaxBattlefieldID()) or 3 do
+        if GetBattlefieldStatus(i) == "queued" then return true end
+      end
+    end
+    return false
+  end)
+  return ok and r or false
+end
+
+function ativ.checar(agora, ocupado)
+  local lancando = castando or ocupado
+  local proximo = pendentes()[1]
+  proximo = proximo and encurtar(proximo, 40) or L.SET_GOALS_LOWER
+
+  -- Espera por grupo ou fila (confere a cada 2 s)
+  ativ.tFila = ativ.tFila + 0.25
+  if ativ.tFila >= 2 then
+    ativ.tFila = 0
+    if ativ.esperandoGrupo() then
+      ativ.filaDesde = ativ.filaDesde or agora
+    else
+      ativ.filaDesde, ativ.proxFila = nil, 0
+    end
+  end
+  if emCombate then
+    ativ.mexeu, ativ.profDesde = agora, agora
+    return
+  end
+  if db.filaMin > 0 and ativ.filaDesde and agora - ativ.filaDesde >= db.filaMin * 60
+      and agora >= (ativ.proxFila or 0) then
+    ativ.proxFila = agora + db.filaMin * 60
+    ativ.avisou = agora
+    avisoCentro(string.format(L.QUEUE_WAIT, math.floor((agora - ativ.filaDesde) / 60), proximo), COR_AVISO.cidade)
+    return
+  end
+
+  -- Janela de profissão aberta sem fabricar nada
+  if ativ.prof then
+    if lancando then
+      ativ.profDesde, ativ.proxProf = agora, 0
+      if castando then ativ.ultimoCraft = agora end
+    elseif db.profMin > 0 and agora - ativ.profDesde >= db.profMin * 60 and agora >= (ativ.proxProf or 0) then
+      ativ.proxProf = agora + db.profMin * 60
+      ativ.avisou = agora
+      avisoCentro(L.CRAFT_IDLE, COR_AVISO.desvio)
+      return
+    end
+  end
+
+  -- Vendedor, trainer, banco, correio e leilão
+  if ativ.janela then
+    local limite = ativ.janela == "W_AUCTION" and db.leilaoMin or db.janelaMin
+    if limite > 0 and agora - ativ.mexeu >= limite * 60 and agora >= (ativ.proxJanela or 0) then
+      ativ.proxJanela = agora + limite * 60
+      ativ.avisou = agora
+      avisoCentro(string.format(L.WINDOW_IDLE, L[ativ.janela], math.floor((agora - ativ.mexeu) / 60), proximo),
+        COR_AVISO.cidade)
+    end
+  end
+end
+
 local function checar()
   if not db then return end
   local agora = GetTime()
@@ -936,7 +1320,12 @@ local function checar()
     naCidade = false
   end
 
-  -- Cidade: tempo parado
+  ativ.checar(agora, ocupado)
+
+  -- Cidade: tempo parado (não interrompe quem está fabricando nem repete outro aviso recente)
+  if agora - ativ.ultimoCraft < 60 or agora - (ativ.avisou or -1000) < 30 then
+    proxCidade = math.max(proxCidade, agora + 30)
+  end
   if db.cidadeMin > 0 and cidade then
     cidadeDesde = cidadeDesde or agora
     if agora - cidadeDesde >= db.cidadeMin * 60 and agora >= proxCidade then
@@ -1001,6 +1390,10 @@ for _, nome in ipairs({
   "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "TRAINER_SHOW", "PLAYER_LEVEL_UP",
   "BAG_UPDATE", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE", "ZONE_CHANGED_NEW_AREA",
   "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "QUEST_TURNED_IN", "QUEST_REMOVED",
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRAINER_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
+  "MAIL_SHOW", "MAIL_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "PLAYER_MONEY",
+  "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+  "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_CLOSE",
   "PLAYER_ENTER_COMBAT", "PLAYER_LEAVE_COMBAT", "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL",
 }) do
   pcall(ev.RegisterEvent, ev, nome)
@@ -1033,6 +1426,16 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     return
   end
 
+  if ativ.ABRE[e] then ativ.abrir(ativ.ABRE[e])
+  elseif ativ.FECHA[e] then ativ.fechar(ativ.FECHA[e])
+  elseif e == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then ativ.abrir(ativ.TIPO[arg1])
+  elseif e == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then ativ.fechar(ativ.TIPO[arg1])
+  elseif e == "TRADE_SKILL_SHOW" or e == "CRAFT_SHOW" then
+    if not ativ.prof then ativ.prof, ativ.profDesde, ativ.proxProf = true, GetTime(), 0 end
+  elseif e == "TRADE_SKILL_CLOSE" or e == "CRAFT_CLOSE" then ativ.prof = false
+  elseif e == "PLAYER_MONEY" or e == "BAG_UPDATE" then ativ.mexer()
+  elseif e == "PLAYER_ENTERING_WORLD" then ativ.janela, ativ.prof = nil, false end
+
   if e == "ADDON_LOADED" then
     if arg1 ~= ADDON then return end
     GoblinNannyDB = GoblinNannyDB or {}
@@ -1040,6 +1443,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     GoblinNannyCharDB = GoblinNannyCharDB or {}
     cdb = GoblinNannyCharDB
     cdb.quests = cdb.quests or {}
+    cdb.planos = cdb.planos or {}
     for k, v in pairs(PADRAO) do if db[k] == nil then db[k] = v end end
     if (db.versao or 0) < 3 then
       db.pullSeg = 3
@@ -1141,6 +1545,8 @@ end)
 ---------------------------------------------------------------------------
 local function ajuda()
   msg(L.HELP_HEADER)
+  print("  /nanny config  - " .. L.CFG_TITLE)
+  print("  /nanny " .. L.CMD_PLANS .. "  - " .. L.PLANS_TITLE)
   print(L.HELP_OBJ)
   print(L.HELP_INFO)
   print(L.HELP_PULL)
@@ -1162,13 +1568,18 @@ local NUMERICOS = {
   bolsa  = { "bolsaMin",  L.SET_BOLSA,  0, 40,  false },
   desvio = { "desvioMin", L.SET_DESVIO, 1, 120, true },
   pausa  = { "pausaMin",  L.SET_PAUSA,  1, 600, true },
+  janela = { "janelaMin", L.CFG_WINDOW .. ": %s min",  1, 60,  true },
+  leilao = { "leilaoMin", L.CFG_AUCTION .. ": %s min", 1, 60,  true },
+  prof   = { "profMin",   L.CFG_CRAFT .. ": %s min",   1, 60,  true },
+  fila   = { "filaMin",   L.CFG_QUEUE .. ": %s min",   1, 120, true },
 }
 
 -- Apelidos em inglês -> comando original em português (os dois funcionam)
 local APELIDOS = {
   goal = "obj", test = "teste", sec = "seg", screen = "tela", city = "cidade",
   repair = "reparo", bag = "bolsa", idle = "desvio", ["break"] = "pausa",
-  show = "mostrar", hide = "esconder",
+  show = "mostrar", hide = "esconder", plans = "planos", settings = "config", options = "config",
+  window = "janela", auction = "leilao", craft = "prof", queue = "fila",
 }
 
 local function ligaDesliga(v, atual)
@@ -1192,6 +1603,10 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     msg(string.format(frase, v))
   elseif cmd == "obj" then
     abrirEditor()
+  elseif cmd == "planos" then
+    janelas.abrirPlanos()
+  elseif cmd == "config" then
+    janelas.abrirConfig()
   elseif cmd == "info" then
     abrirBoasVindas()
   elseif cmd == "teste" then

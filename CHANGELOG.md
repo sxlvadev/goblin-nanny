@@ -1,7 +1,14 @@
 # Changelog
 
-## v1.1.1 (unreleased)
-- Fix: `/nanny test` now keeps the alarm on screen for 3 seconds (it used to vanish instantly out of combat).
+## v1.2
+- New: minimize button on the goal panel
+- New: settings window (gear on the panel or `/nanny config`)
+- New: Plans, a long-term goal list saved per character (`/nanny plans`), with a button to send a plan to today's list
+- New: reminders when you sit idle at a vendor, trainer, bank, mailbox or auction house
+- New: reminder when a profession window is open but nothing is being crafted
+- New: reminder when you have been waiting for a group or queue for a long time
+- The time in town reminder no longer interrupts you while you are crafting
+- Fix: `/nanny test` now keeps the alarm on screen for 3 seconds
 
 ## v1.1
 First public release on CurseForge.
@@ -14,6 +21,4 @@ First public release on CurseForge.
 - 10 languages, English and Portuguese commands (`/nanny`, `/foco`)
 
 ## Planned
-- Button to minimize the goal panel
-- Settings window (instead of slash commands only)
-- Long-term goal list saved per character
+- More nanny art, one pose per reminder

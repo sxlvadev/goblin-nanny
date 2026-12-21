@@ -10,6 +10,9 @@
 - **Town reminders:** repair, class trainer on even levels, bags almost full.
 - **Quest turn-in alerts** near where you picked up finished quests.
 - **"Still there?"** reminder when standing still in the open world, and an hourly **break** reminder.
+- **Plans:** long-term goals saved per character; send one to today's list with a click.
+- **Activity reminders:** idle at a vendor, trainer, bank, mailbox, auction house or profession window, or waiting too long for a group.
+- **Settings window:** gear on the panel or `/nanny config`. The panel can be minimized.
 - 10 languages. Commands: `/nanny` (or `/foco`).
 
 ![Pull alarm](docs/pull-alarm.png)
