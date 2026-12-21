@@ -326,7 +326,8 @@ do
   -- Alarme de pull: passa na frente de tudo e só sai quando o jogador agir
   function baba.pull()
     baba.fila = {}
-    comecar({ fala = db.msgPull or sortear("PULL", {}), pose = "pull", grande = true, pull = true })
+    local grito = db.msgPull or sortear("PULL", {}):gsub("([%?!]) +", "%1\n", 1) -- a ordem fica sozinha na linha
+    comecar({ fala = grito, pose = "pull", grande = true, pull = true })
   end
 
   -- Pergunta os objetivos ao entrar; fica até o editor fechar
@@ -1774,7 +1775,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     baba.combate = emCombate
     atacando, autoRepetindo = false, false
     atualizarPainel()
-    if db.itens then painel:Show() end
+    if db.itens or not arg1 then painel:Show() end
     C_Timer.After(5, function() logPronto = true; sincronizarQuests() end)
 
   elseif e == "QUEST_ACCEPTED" then
@@ -1915,6 +1916,7 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     local d = D[tonumber(resto) or math.random(#D)] or D[1]
     baba.limpar()
     baba.avisar(d[1], d[2], d[3], { n = d[4], g = meta, q = "Panther Mastery", l = "Booty Bay" })
+  elseif cmd == "planos" then
     janelas.abrirPlanos()
   elseif cmd == "config" then
     janelas.abrirConfig()
