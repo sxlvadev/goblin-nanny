@@ -901,7 +901,7 @@ do
       end
       if #db.itens >= MAX_ITENS then msg(L.PLANS_FULL); return end
       table.insert(db.itens, { t = tx, ok = false })
-      msg(string.format(L.PLANS_ADDED, tx))
+      if not janelas.mudo then msg(string.format(L.PLANS_ADDED, tx)) end
       atualizarPainel()
       painel:Show()
       pintar(l)
@@ -918,7 +918,7 @@ do
     salvar()
   end)
 
-  janelas.planos, janelas.hoje = f, linhasP[1].hoje
+  janelas.planos, janelas.hoje, janelas.linha1, janelas.pintar = f, linhasP[1].hoje, linhasP[1], pintar
   janelas.abrirPlanos = function()
     if f:IsShown() then f:Hide(); return end
     for i, l in ipairs(linhasP) do
@@ -1007,6 +1007,7 @@ do
       mostrar()
     end)
     b:SetPoint("TOPRIGHT", -24, yy)
+    janelas[op[1]] = b
     table.insert(atualizar, mostrar)
   end
 
@@ -1050,23 +1051,99 @@ do
 end
 
 ---------------------------------------------------------------------------
--- Tutorial: a babá mostra cada parte, com um contorno dourado no que ela está explicando
+-- Tutorial: a babá explica e um cursor de mentira usa a interface de verdade.
+-- Roda com dados de exemplo; a lista e os planos do jogador voltam no fim.
 ---------------------------------------------------------------------------
 do
   local realce = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
   realce:SetFrameStrata("FULLSCREEN")
   realce:SetBackdrop({ edgeFile = BRANCO8, edgeSize = 3 })
   realce:SetBackdropBorderColor(1, 0.82, 0, 1)
+  realce:EnableMouse(true) -- durante a demonstração, o clique do jogador não mexe no exemplo
   realce:Hide()
   baba.realce = realce
-  local passo = 0
 
-  local function fecharJanelas()
-    for _, j in ipairs({ janelas.planos, janelas.config }) do
-      j:Hide()
-      j:ClearAllPoints()
-      j:SetPoint("CENTER", 0, 30)
+  local function contornar(alvo)
+    realce:ClearAllPoints()
+    realce:SetPoint("TOPLEFT", alvo, "TOPLEFT", -6, 6)
+    realce:SetPoint("BOTTOMRIGHT", alvo, "BOTTOMRIGHT", 6, -6)
+    realce:Show()
+  end
+
+  -- Cursor de demonstração
+  local demo = CreateFrame("Frame", nil, UIParent)
+  demo:SetAllPoints(UIParent)
+  demo:SetFrameStrata("TOOLTIP")
+  demo:Hide()
+  local anel = demo:CreateTexture(nil, "ARTWORK")
+  anel:SetTexture("Interface\\AddOns\\GoblinNanny\\media\\anel")
+  anel:SetVertexColor(1, 0.82, 0)
+  anel:Hide()
+  local seta = demo:CreateTexture(nil, "OVERLAY")
+  seta:SetTexture("Interface\\CURSOR\\Point")
+  seta:SetSize(36, 36)
+  local etiqueta = CreateFrame("Frame", nil, demo, "BackdropTemplate")
+  caixa(etiqueta, { 0.48, 0.11, 0.07, 1 }, { 0.79, 0.64, 0.15, 1 })
+  local etiquetaTxt = texto(etiqueta, 14, COR.ouro)
+  etiquetaTxt:SetPoint("CENTER")
+  etiqueta:Hide()
+  local cx, cy = 0, 0
+
+  local function porCursor(x, y)
+    cx, cy = x, y
+    seta:ClearAllPoints()
+    seta:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+    etiqueta:ClearAllPoints()
+    etiqueta:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x + 28, y - 22)
+  end
+
+  -- Estas rodam dentro de uma corrotina: cada yield devolve o tempo do quadro
+  local function espera(t)
+    while t > 0 do t = t - coroutine.yield() end
+  end
+  local function animar(dur, fn)
+    local t = 0
+    while t < dur do
+      t = t + coroutine.yield()
+      local p = math.min(1, t / dur)
+      fn(p * p * (3 - 2 * p))
     end
+  end
+  local function ir(alvo, fx, fy)
+    local e, b = alvo:GetLeft(), alvo:GetBottom()
+    if not (e and b) then return end
+    local x0, y0 = cx, cy
+    local x1, y1 = e + alvo:GetWidth() * (fx or 0.5), b + alvo:GetHeight() * (fy or 0.5)
+    animar(0.8, function(p) porCursor(x0 + (x1 - x0) * p, y0 + (y1 - y0) * p) end)
+    espera(0.25)
+  end
+  local function etiquetar(t)
+    etiquetaTxt:SetText(t)
+    etiqueta:SetSize(math.ceil(etiquetaTxt:GetStringWidth() or 40) + 18, 24)
+    etiqueta:Show()
+  end
+  local function clicar(rotulo, fn)
+    etiquetar(rotulo)
+    espera(0.5)
+    anel:Show()
+    animar(0.25, function(p)
+      anel:ClearAllPoints()
+      anel:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx + 4, cy - 4)
+      anel:SetSize(16 + 44 * p, 16 + 44 * p)
+      anel:SetAlpha(1 - p * 0.8)
+    end)
+    anel:Hide()
+    fn()
+    espera(0.45)
+    etiqueta:Hide()
+  end
+  local function digitar(campo, t)
+    campo:SetText("")
+    for pos in t:gmatch("[%z\1-\127\194-\244][\128-\191]*()") do
+      campo:SetText(t:sub(1, pos - 1))
+      espera(0.05)
+    end
+    espera(0.4)
   end
 
   local function aoLado(j, abrir)
@@ -1075,41 +1152,200 @@ do
     j:SetClampedToScreen(true)
     j:SetPoint("RIGHT", UIParent, "RIGHT", -24, 0)
   end
+  local function posPainel()
+    painel:ClearAllPoints()
+    if db.pos then
+      painel:SetPoint(db.pos[1], UIParent, db.pos[2], db.pos[3], db.pos[4])
+    else
+      painel:SetPoint("TOP", 0, -120)
+    end
+  end
+  local function lista(...)
+    db.itens = {}
+    for _, t in ipairs({ ... }) do table.insert(db.itens, { t = t, ok = false }) end
+    db.minimizado = false
+    atualizarPainel()
+    painel:Show()
+  end
+
+  -- Vitrine do passo 5: as poses dos avisos
+  local vitrine = CreateFrame("Frame", nil, UIParent)
+  vitrine:SetSize(520, 170)
+  vitrine:SetPoint("RIGHT", -30, 60)
+  vitrine:SetFrameStrata("HIGH")
+  vitrine:Hide()
+  local poses = {}
+  for i, n in ipairs({ "cidade", "bolsa", "quest", "pausa", "pull" }) do
+    local t = vitrine:CreateTexture(nil, "ARTWORK")
+    t:SetTexture("Interface\\AddOns\\GoblinNanny\\media\\" .. n)
+    t:SetSize(108, n == "pull" and 132 or 158)
+    t:SetPoint("BOTTOMLEFT", (i - 1) * 104, 0)
+    poses[i] = t
+  end
+
+  local ROTEIRO = {
+    function() -- escrever a lista
+      editor:Hide()
+      lista()
+      contornar(painel)
+      espera(0.6)
+      ir(painel, 0.45, 0.4)
+      clicar(L.DEMO_RIGHT, function()
+        for _, c in ipairs(campos) do c:SetText(""); c:ClearFocus() end
+        editor:Show()
+        aoLado(editor, function() end)
+        contornar(editor)
+      end)
+      ir(campos[1], 0.6, 0.4)
+      digitar(campos[1], L.DEMO_1)
+      ir(campos[2], 0.6, 0.4)
+      digitar(campos[2], L.DEMO_2)
+      ir(eBora)
+      clicar(L.DEMO_CLICK, function() salvarObjetivo() end)
+      contornar(painel)
+      espera(2.5)
+    end,
+    function() -- marcar, encolher e arrastar
+      posPainel()
+      lista(L.DEMO_1, L.DEMO_2)
+      contornar(painel)
+      espera(0.5)
+      ir(linhas[1], 0.3, 0.5)
+      clicar(L.DEMO_CLICK, function() db.itens[1].ok = true; atualizarPainel() end)
+      ir(bMin)
+      clicar(L.DEMO_CLICK, function() db.minimizado = true; atualizarPainel() end)
+      espera(0.6)
+      clicar(L.DEMO_CLICK, function() db.minimizado = false; atualizarPainel() end)
+      ir(painel, 0.4, 0.12)
+      etiquetar(L.DEMO_DRAG)
+      local e, t = painel:GetLeft(), painel:GetTop()
+      if e and t then
+        local x, y = cx, cy
+        for _, ida in ipairs({ true, false }) do
+          animar(0.8, function(p)
+            local q = ida and p or 1 - p
+            painel:ClearAllPoints()
+            painel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", e + 90 * q, t - 50 * q)
+            porCursor(x + 90 * q, y - 50 * q)
+          end)
+          espera(0.3)
+        end
+      end
+      etiqueta:Hide()
+      posPainel()
+      espera(1.8)
+    end,
+    function() -- escrever um plano
+      aoLado(janelas.planos, janelas.abrirPlanos)
+      contornar(janelas.planos)
+      janelas.linha1.campo:SetText("")
+      janelas.pintar(janelas.linha1)
+      espera(0.8)
+      ir(janelas.linha1.campo, 0.6, 0.4)
+      digitar(janelas.linha1.campo, L.DEMO_3)
+      janelas.pintar(janelas.linha1)
+      espera(2.5)
+    end,
+    function() -- mandar o plano pra lista de hoje
+      lista(L.DEMO_1, L.DEMO_2)
+      aoLado(janelas.planos, janelas.abrirPlanos)
+      janelas.linha1.campo:SetText(L.DEMO_3)
+      janelas.pintar(janelas.linha1)
+      contornar(janelas.hoje)
+      espera(0.6)
+      ir(janelas.hoje)
+      clicar(L.DEMO_CLICK, function() janelas.hoje:GetScript("OnClick")(janelas.hoje) end)
+      espera(0.6)
+      contornar(painel) -- olha ele na lista do dia
+      ir(linhas[3], 0.5, 0.3)
+      espera(2.2)
+    end,
+    function() -- os avisos vêm sozinhos
+      realce:Hide()
+      seta:Hide()
+      vitrine:Show()
+      for _, t in ipairs(poses) do t:SetAlpha(0) end
+      for _, t in ipairs(poses) do
+        animar(0.35, function(p) t:SetAlpha(p) end)
+        espera(0.25)
+      end
+      espera(4)
+    end,
+    function() -- configurações
+      aoLado(janelas.config, janelas.abrirConfig)
+      contornar(janelas.config)
+      espera(0.8)
+      ir(janelas.tamanho)
+      for _ = 1, 3 do
+        clicar(L.DEMO_CLICK, function() janelas.tamanho:GetScript("OnClick")(janelas.tamanho) end)
+      end
+      espera(2)
+    end,
+  }
+
+  local passo, co = 0, nil
+
+  local function guardar()
+    if db.tutSalvo then return end
+    db.tutSalvo = { itens = db.itens, min = db.minimizado, tamanho = db.tamanho }
+    cdb.tutPlanos = cdb.planos or {}
+    cdb.planos = {}
+  end
+  -- Também chamada ao carregar, caso o jogo tenha fechado no meio do tutorial
+  baba.devolver = function()
+    local g = db.tutSalvo
+    if g then
+      db.itens, db.minimizado, db.tamanho = g.itens, g.min, g.tamanho
+      db.tutSalvo = nil
+    end
+    if cdb.tutPlanos then cdb.planos, cdb.tutPlanos = cdb.tutPlanos, nil end
+  end
+
+  local function limparCena()
+    co = nil
+    demo:Hide(); etiqueta:Hide(); anel:Hide(); realce:Hide(); vitrine:Hide()
+    editor:Hide()
+    for _, j in ipairs({ janelas.planos, janelas.config }) do
+      j:Hide()
+      j:ClearAllPoints()
+      j:SetPoint("CENTER", 0, 30)
+    end
+    posPainel()
+  end
 
   local function encerrar()
     passo = 0
+    limparCena()
+    janelas.mudo = nil
+    baba.devolver()
     db.tutorialVisto = true
-    realce:Hide()
-    fecharJanelas()
+    atualizarPainel()
+    painel:Show()
     if baba.atual and baba.atual.tut then baba.sair() end
   end
 
   local function mostrar(n)
+    limparCena()
     passo = n
-    fecharJanelas()
-    local alvo
-    if n <= 2 then
-      db.minimizado = false
-      atualizarPainel()
-      painel:Show()
-      alvo = painel
-    elseif n == 3 then
-      aoLado(janelas.planos, janelas.abrirPlanos); alvo = janelas.planos
-    elseif n == 4 then
-      aoLado(janelas.planos, janelas.abrirPlanos); alvo = janelas.hoje
-    elseif n == 6 then
-      aoLado(janelas.config, janelas.abrirConfig); alvo = janelas.config
-    end
-    realce:ClearAllPoints()
-    if alvo then
-      realce:SetPoint("TOPLEFT", alvo, "TOPLEFT", -6, 6)
-      realce:SetPoint("BOTTOMRIGHT", alvo, "BOTTOMRIGHT", 6, -6)
-      realce:Show()
-    else
-      realce:Hide()
-    end
+    if n ~= 5 then seta:Show() end
+    if cx == 0 then porCursor(UIParent:GetWidth() * 0.5, UIParent:GetHeight() * 0.4) end
+    demo:Show()
+    co = coroutine.create(function()
+      while true do ROTEIRO[n]() end
+    end)
     baba.passo(ns.FALAS.TUT[n], n, #ns.FALAS.TUT)
   end
+
+  demo:SetScript("OnUpdate", function(_, passou)
+    if not co then return end
+    local atual = co
+    local ok, erro = coroutine.resume(co, passou)
+    if not ok then
+      -- a demonstração nunca pode prender os dados do jogador
+      if co == atual then encerrar() end
+      geterrorhandler()(erro)
+    end
+  end)
 
   baba.aoAvancar = function()
     if passo == 0 then return end
@@ -1120,7 +1356,10 @@ do
   baba.pararTutorial = function() if passo > 0 then encerrar() end end
   janelas.tutorial = function()
     if baba.combate then return end
+    if passo > 0 then encerrar(); return end
     editor:Hide()
+    guardar()
+    janelas.mudo = true
     mostrar(1)
   end
 end
@@ -1880,6 +2119,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     cdb = GoblinNannyCharDB
     cdb.quests = cdb.quests or {}
     cdb.planos = cdb.planos or {}
+    baba.devolver()
     for k, v in pairs(PADRAO) do if db[k] == nil then db[k] = v end end
     if (db.versao or 0) < 3 then db.pullSeg = 3 end
     -- v5: a mensagem padrão virou frases sorteadas; só fica a que o jogador escreveu

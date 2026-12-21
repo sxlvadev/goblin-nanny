@@ -1331,6 +1331,17 @@ somar("itIT", {
   PLANS_HINT = "1. Scrivi obiettivi grandi, che richiedono giorni. Restano salvati su questo personaggio.   2. Clicca \"Oggi\" per metterne uno nella lista del giorno.",
 })
 
+somar("ptBR", { DEMO_1 = "Upar até o 40", DEMO_2 = "Entregar as quests", DEMO_3 = "Comprar a montaria", DEMO_RIGHT = "Botão direito", DEMO_CLICK = "Clique", DEMO_DRAG = "Arraste" })
+somar("enUS", { DEMO_1 = "Reach level 40", DEMO_2 = "Turn in my quests", DEMO_3 = "Buy my mount", DEMO_RIGHT = "Right-click", DEMO_CLICK = "Click", DEMO_DRAG = "Drag" })
+somar("deDE", { DEMO_1 = "Stufe 40 erreichen", DEMO_2 = "Quests abgeben", DEMO_3 = "Reittier kaufen", DEMO_RIGHT = "Rechtsklick", DEMO_CLICK = "Klick", DEMO_DRAG = "Ziehen" })
+somar("frFR", { DEMO_1 = "Atteindre le niveau 40", DEMO_2 = "Rendre mes quêtes", DEMO_3 = "Acheter ma monture", DEMO_RIGHT = "Clic droit", DEMO_CLICK = "Clic", DEMO_DRAG = "Glisser" })
+somar("esES", { DEMO_1 = "Llegar al nivel 40", DEMO_2 = "Entregar mis misiones", DEMO_3 = "Comprar la montura", DEMO_RIGHT = "Clic derecho", DEMO_CLICK = "Clic", DEMO_DRAG = "Arrastrar" })
+somar("ruRU", { DEMO_1 = "Дойти до 40 уровня", DEMO_2 = "Сдать задания", DEMO_3 = "Купить маунта", DEMO_RIGHT = "Правый клик", DEMO_CLICK = "Клик", DEMO_DRAG = "Перетащить" })
+somar("zhCN", { DEMO_1 = "升到 40 级", DEMO_2 = "交任务", DEMO_3 = "买坐骑", DEMO_RIGHT = "右键", DEMO_CLICK = "点击", DEMO_DRAG = "拖动" })
+somar("zhTW", { DEMO_1 = "升到 40 級", DEMO_2 = "交任務", DEMO_3 = "買坐騎", DEMO_RIGHT = "按右鍵", DEMO_CLICK = "點擊", DEMO_DRAG = "拖曳" })
+somar("koKR", { DEMO_1 = "40레벨 달성", DEMO_2 = "퀘스트 완료하기", DEMO_3 = "탈것 사기", DEMO_RIGHT = "오른쪽 클릭", DEMO_CLICK = "클릭", DEMO_DRAG = "끌기" })
+somar("itIT", { DEMO_1 = "Arrivare al livello 40", DEMO_2 = "Consegnare le missioni", DEMO_3 = "Comprare la cavalcatura", DEMO_RIGHT = "Clic destro", DEMO_CLICK = "Clic", DEMO_DRAG = "Trascina" })
+
 local base = LOCALES.enUS
 -- Última rede de segurança: uma chave inexistente devolve o próprio nome, nunca nil
 setmetatable(base, { __index = function(_, k) return tostring(k) end })

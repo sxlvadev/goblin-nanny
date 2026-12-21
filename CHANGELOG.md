@@ -3,7 +3,7 @@
 ## v1.2
 - New: the nanny now shows up on screen and scolds you herself, in a speech bubble. Giant for the important alerts, small for the rest
 - New: 53 lines with her own personality, picked at random and adapted to all 10 languages
-- New: step-by-step tutorial told by the nanny (the ? on the panel or `/nanny tutorial`)
+- New: step-by-step tutorial where the nanny explains and a demo cursor uses the real interface (the ? on the panel or `/nanny tutorial`)
 - New: choose her size and the side of the screen in the settings
 - Quest alerts now tell apart quests you can turn in right here from finished quests whose turn-in is far away, and name the place
 - Unfinished turn-ins are remembered every 30 minutes in a single line, at most 3 times per quest (adjustable)
