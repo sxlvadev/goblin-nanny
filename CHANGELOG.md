@@ -5,6 +5,7 @@
 - New: 53 lines with her own personality, picked at random and adapted to all 10 languages
 - New: choose her size and the side of the screen in the settings
 - Quest alerts now tell apart quests you can turn in right here from finished quests whose turn-in is far away, and name the place
+- Unfinished turn-ins are remembered every 30 minutes in a single line, at most 3 times per quest (adjustable)
 - Alerts never cover the screen during combat, except the pull alarm
 - New: minimize button on the goal panel
 - New: settings window (gear on the panel or `/nanny config`)

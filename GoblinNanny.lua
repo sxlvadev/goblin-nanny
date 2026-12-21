@@ -17,6 +17,7 @@ local PADRAO = {
   leilaoMin   = 5,       -- leilão aberto sem mexer; 0 desliga
   profMin     = 1,       -- janela de profissão aberta sem fabricar; 0 desliga
   filaMin     = 10,      -- esperando grupo ou fila; 0 desliga
+  questMin    = 30,      -- relembrar entregas longe a cada tantos minutos; 0 desliga
   questRaio   = 0.035,   -- distância (no mapa da zona) pra avisar de quest pronta
 }
 
@@ -883,6 +884,7 @@ do
     { "filaMin",   L.CFG_QUEUE,   1,  1,  120, true,  "min" },
     { "desvioMin", L.CFG_IDLE,    1,  1,  120, true,  "min" },
     { "pausaMin",  L.CFG_BREAK,   15, 15, 600, true,  "min" },
+    { "questMin",  L.CFG_QUEST,   5,  5,  240, true,  "min" },
     { "reparoPct", L.CFG_REPAIR,  5,  0,  100, false, "%" },
     { "bolsaMin",  L.CFG_BAG,     1,  0,  40,  false, "" },
   }
@@ -1168,6 +1170,7 @@ end
 local aceitouEm, logPronto = 0, false
 local avisadoQ = {}      -- último aviso de "é aqui"
 local avisadoLonge = {}  -- último aviso de "é lá em tal lugar"
+local vezesPerto, vezesLonge = {}, {} -- quantas vezes já falou, pra não ser chata
 local estavaPronta, recemProntas = {}, {}
 local avisarRecemProntas -- definida abaixo
 
@@ -1257,7 +1260,10 @@ end
 
 local function falarPerto(lista)
   if #lista == 0 then return end
-  for _, q in ipairs(lista) do avisadoQ[q.id] = GetTime() end
+  for _, q in ipairs(lista) do
+    avisadoQ[q.id] = GetTime()
+    vezesPerto[q.id] = (vezesPerto[q.id] or 0) + 1
+  end
   local chat = string.format(L.QUEST_NEAR, nomesDe(lista))
   if #lista == 1 then
     baba.avisar("QUEST", "quest", false, { q = lista[1].titulo }, chat)
@@ -1296,9 +1302,14 @@ local function avisoPerto()
   local m, x, y = posAtual()
   local pontos, agora, lista = nil, GetTime(), {}
   for _, q in ipairs((questsDoLog())) do
-    if q.completa and (avisadoQ[q.id] or -1000) < agora - 180 then
+    if q.completa then
       pontos = pontos or pontosNoMapa(m)
-      if distancia(q, m, x, y, pontos) == "perto" then table.insert(lista, q) end
+      local passou = agora - (avisadoQ[q.id] or -1000)
+      if distancia(q, m, x, y, pontos) ~= "perto" then
+        if passou > 600 then vezesPerto[q.id] = 0 end -- foi embora: numa próxima visita pode falar de novo
+      elseif (vezesPerto[q.id] or 0) < 2 and passou >= 300 then
+        table.insert(lista, q)
+      end
     end
   end
   falarPerto(lista)
@@ -1310,11 +1321,33 @@ local function avisoZona()
   local m, x, y = posAtual()
   local pontos, agora, lista = pontosNoMapa(m), GetTime(), {}
   for _, q in ipairs((questsDoLog())) do
-    if q.completa and (avisadoLonge[q.id] or -1000) < agora - 600
+    if q.completa and (avisadoLonge[q.id] or -1000) < agora - 900
         and distancia(q, m, x, y, pontos) == "zona" then
       table.insert(lista, q)
     end
   end
+  falarLonge(lista)
+end
+
+-- De tempos em tempos relembra, numa fala só, tudo que ficou pra entregar longe (até 3 vezes por quest)
+local function relembrarLonge()
+  if emCombate or db.questMin <= 0 or IsInInstance() then return end
+  local agora, vencida, lista, m, x, y, pontos = GetTime(), false, {}, nil, nil, nil, nil
+  for _, q in ipairs((questsDoLog())) do
+    if q.completa and (vezesLonge[q.id] or 0) < 3 then
+      if not avisadoLonge[q.id] then
+        avisadoLonge[q.id] = agora -- já estava pronta ao entrar: começa a contar daqui
+      else
+        if not pontos then m, x, y = posAtual(); pontos = pontosNoMapa(m) end
+        if distancia(q, m, x, y, pontos) ~= "perto" then
+          table.insert(lista, q)
+          if agora - avisadoLonge[q.id] >= db.questMin * 60 then vencida = true end
+        end
+      end
+    end
+  end
+  if not vencida then return end
+  for _, q in ipairs(lista) do vezesLonge[q.id] = (vezesLonge[q.id] or 0) + 1 end
   falarLonge(lista)
 end
 
@@ -1619,7 +1652,7 @@ local function checar()
   tQuest = tQuest + 0.25
   if tQuest >= 2 then
     tQuest = 0
-    if not emCombate then avisoPerto() end
+    if not emCombate then avisoPerto(); relembrarLonge() end
   end
 
   -- Pausa
@@ -1834,6 +1867,7 @@ local NUMERICOS = {
   bolsa  = { "bolsaMin",  L.SET_BOLSA,  0, 40,  false },
   desvio = { "desvioMin", L.SET_DESVIO, 1, 120, true },
   pausa  = { "pausaMin",  L.SET_PAUSA,  1, 600, true },
+  quest  = { "questMin",  L.CFG_QUEST .. ": %s min",   5, 240, true },
   janela = { "janelaMin", L.CFG_WINDOW .. ": %s min",  1, 60,  true },
   leilao = { "leilaoMin", L.CFG_AUCTION .. ": %s min", 1, 60,  true },
   prof   = { "profMin",   L.CFG_CRAFT .. ": %s min",   1, 60,  true },
