@@ -1,6 +1,10 @@
 # Changelog
 
 ## v1.2
+- New: the nanny now shows up on screen and scolds you herself, in a speech bubble. Giant for the important alerts, small for the rest
+- New: 47 lines with her own personality, picked at random and adapted to all 10 languages
+- New: choose her size and the side of the screen in the settings
+- Alerts never cover the screen during combat, except the pull alarm
 - New: minimize button on the goal panel
 - New: settings window (gear on the panel or `/nanny config`)
 - New: Plans, a long-term goal list saved per character (`/nanny plans`), with a button to send a plan to today's list
@@ -19,6 +23,3 @@ First public release on CurseForge.
 - "Still there?" reminder and hourly break reminder
 - Welcome screen
 - 10 languages, English and Portuguese commands (`/nanny`, `/foco`)
-
-## Planned
-- More nanny art, one pose per reminder

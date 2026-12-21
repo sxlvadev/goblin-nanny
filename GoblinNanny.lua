@@ -6,7 +6,8 @@ local PADRAO = {
   pullAtivo   = true,
   pullSeg     = 3,       -- segundos parado em combate até o alarme
   pullOverlay = true,    -- tela vermelha por trás da mensagem
-  msgPull     = L.PULL_DEFAULT,
+  tamanho     = 3,       -- goblin dos avisos importantes: 1 média, 2 grande, 3 gigante
+  lado        = "L",     -- lado da tela em que ela aparece
   cidadeMin   = 5,       -- 0 desliga
   pausaMin    = 60,      -- 0 desliga
   reparoPct   = 90,      -- lembra de reparar se algum item estiver abaixo disso (%)
@@ -50,7 +51,6 @@ local BORDA_VERDE  = { 0.18, 0.42, 0.20, 1 }
 
 local ICONE_OBJ    = "Interface\\Icons\\INV_Misc_Map_01"
 local ICONE_FOCO   = "Interface\\AddOns\\GoblinNanny\\media\\logo"
-local IMG_BRAVA    = "Interface\\AddOns\\GoblinNanny\\media\\angry"
 local ICONE_CIDADE = "Interface\\Icons\\Trade_BlackSmithing"
 local ICONE_PULL   = "Interface\\Icons\\Ability_Warrior_BattleShout"
 local ICONE_PAUSA  = "Interface\\Icons\\INV_Misc_PocketWatch_01"
@@ -109,50 +109,246 @@ local function tocarAlarme()
 end
 
 ---------------------------------------------------------------------------
--- Alarme de pull: tela vermelha pulsando
+-- A babá: sobe da borda de baixo e fala num balão ao lado da cabeça
+---------------------------------------------------------------------------
+local baba = { fila = {}, ultima = {}, combate = false }
+do
+  local MIDIA = "Interface\\AddOns\\GoblinNanny\\media\\"
+  -- largura / altura de cada desenho (as texturas são quadradas)
+  local POSES = {
+    entrada = 0.6678, pull = 0.815, cidade = 0.7487, bracos = 0.6499,
+    bolsa = 0.6833, quest = 0.6671, pausa = 0.6611,
+  }
+  local TAMANHOS = { 0.62, 0.76, 0.90 } -- da altura da tela
+  local PEQUENA = 0.40
+
+  local f = CreateFrame("Frame", "GoblinNannyBaba", UIParent)
+  f:SetAllPoints(UIParent)
+  f:SetFrameStrata("HIGH")
+  f:Hide()
+  local goblin = f:CreateTexture(nil, "ARTWORK")
+
+  local balao = CreateFrame("Button", nil, f, "BackdropTemplate")
+  balao:SetClampedToScreen(true)
+  balao:SetBackdrop({
+    bgFile = BRANCO8, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 20,
+    insets = { left = 5, right = 5, top = 5, bottom = 5 },
+  })
+  -- o rabinho fica por cima da borda, pra emendar no balão
+  local cima = CreateFrame("Frame", nil, balao)
+  cima:SetAllPoints()
+  local rabo = cima:CreateTexture(nil, "ARTWORK")
+  rabo:SetTexture(MIDIA .. "rabo")
+  local raboBorda = cima:CreateTexture(nil, "OVERLAY")
+  raboBorda:SetTexture(MIDIA .. "rabo_borda")
+  raboBorda:SetAllPoints(rabo)
+  local fala = texto(cima, 20, { 0.16, 0.10, 0.06 })
+  local dica = texto(cima, 13, { 1, 0.88, 0.85 })
+  local barra = cima:CreateTexture(nil, "ARTWORK")
+  barra:SetColorTexture(0.78, 0.39, 0.12, 1)
+
+  -- Sorteia uma frase: nunca a mesma duas vezes seguidas, e só as que têm os dados necessários
+  local function sortear(chave, d)
+    local lista = ns.FALAS[chave]
+    local ok = {}
+    for i, t in ipairs(lista) do
+      local usaN, usaG = t:find("{n}", 1, true), t:find("{g}", 1, true)
+      if not (usaG and not d.g) and not (usaN and (not d.n or (d.n == 1 and d.plural))) then
+        table.insert(ok, i)
+      end
+    end
+    if #ok == 0 then
+      if chave ~= "SEMPLANO" and not d.g then return sortear("SEMPLANO", {}) end
+      ok = { 1 }
+    end
+    if #ok > 1 then
+      for k, i in ipairs(ok) do
+        if i == baba.ultima[chave] then table.remove(ok, k); break end
+      end
+    end
+    local i = ok[math.random(#ok)]
+    baba.ultima[chave] = i
+    return (lista[i]:gsub("{(%a)}", function(k) return d[k] and tostring(d[k]) or "" end))
+  end
+  baba.sortear = sortear
+
+  local function montar(it)
+    local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+    local k = H / 768
+    local dir = db.lado == "R"
+    local a = POSES[it.pose]
+    local h = H * (it.grande and (TAMANHOS[db.tamanho] or 0.90) or PEQUENA)
+    local w = h * a
+    local cx = math.max(w / 2 + 8, W * (it.grande and 0.28 or 0.32))
+    if dir then cx = W - cx end
+    baba.cx, baba.h = cx, h
+    goblin:SetTexture(MIDIA .. it.pose)
+    goblin:SetTexCoord(dir and 1 or 0, dir and 0 or 1, 0, 1)
+    goblin:SetSize(w, h)
+
+    local pull = it.pull
+    if pull then
+      balao:SetBackdropColor(0.70, 0.07, 0.05, 1)
+      balao:SetBackdropBorderColor(1, 1, 1, 1)
+      rabo:SetVertexColor(0.70, 0.07, 0.05)
+      raboBorda:SetVertexColor(1, 1, 1)
+      fala:SetTextColor(1, 1, 1)
+    else
+      balao:SetBackdropColor(0.965, 0.925, 0.823, 1)
+      balao:SetBackdropBorderColor(0.42, 0.27, 0.15, 1)
+      rabo:SetVertexColor(0.965, 0.925, 0.823)
+      raboBorda:SetVertexColor(0.30, 0.19, 0.10)
+      fala:SetTextColor(0.16, 0.10, 0.06)
+    end
+    local larg = (pull and 400 or it.grande and 350 or 270) * k
+    local margem = (it.grande and 22 or 16) * k
+    fala:SetFont(FONTE, (pull and 34 or it.grande and 22 or 16) * k, "")
+    fala:SetSpacing(3 * k)
+    fala:ClearAllPoints()
+    fala:SetPoint("TOPLEFT", margem, -margem)
+    fala:SetWidth(larg - margem * 2)
+    fala:SetText(it.fala)
+    local alt = fala:GetStringHeight() + margem * 2
+    if pull then
+      dica:SetFont(FONTE, 14 * k, "")
+      dica:ClearAllPoints()
+      dica:SetPoint("TOPLEFT", fala, "BOTTOMLEFT", 0, -10 * k)
+      dica:SetWidth(larg - margem * 2)
+      dica:SetText(L.PULL_HINT)
+      dica:Show()
+      alt = alt + dica:GetStringHeight() + 10 * k
+    else
+      dica:Hide()
+    end
+    alt = math.max(alt, 70 * k)
+    balao:SetSize(larg, alt)
+    local y = math.max(20 * k, math.min(h * 0.70, H - alt - 12 * k))
+    local x = w / 2 + 30 * k
+    balao:ClearAllPoints()
+    if dir then
+      balao:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", cx - x, y)
+    else
+      balao:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", cx + x, y)
+    end
+    baba.balaoX, baba.balaoY = dir and (cx - x) or (cx + x), y
+    rabo:SetSize(38 * k, 32 * k)
+    rabo:ClearAllPoints()
+    if dir then
+      rabo:SetTexCoord(1, 0, 0, 1); raboBorda:SetTexCoord(1, 0, 0, 1)
+      rabo:SetPoint("BOTTOMLEFT", balao, "BOTTOMRIGHT", -6, 14 * k)
+    else
+      rabo:SetTexCoord(0, 1, 0, 1); raboBorda:SetTexCoord(0, 1, 0, 1)
+      rabo:SetPoint("BOTTOMRIGHT", balao, "BOTTOMLEFT", 6, 14 * k)
+    end
+    baba.barraL = larg - 24
+    barra:ClearAllPoints()
+    barra:SetPoint("BOTTOMLEFT", 12, 8)
+    barra:SetSize(baba.barraL, 2)
+    barra:SetShown(it.dur and true or false)
+  end
+
+  local function posicionar(y)
+    goblin:ClearAllPoints()
+    goblin:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", baba.cx, y)
+  end
+
+  local function comecar(it)
+    baba.atual, baba.t, baba.saindo = it, 0, nil
+    f:SetFrameStrata(it.pull and "FULLSCREEN_DIALOG" or "HIGH")
+    montar(it)
+    balao:EnableMouse(it.dur and true or false)
+    balao:SetAlpha(0)
+    posicionar(-baba.h)
+    f:Show()
+  end
+
+  local function proximo()
+    baba.atual = nil
+    f:Hide()
+    while #baba.fila > 0 do
+      local it = table.remove(baba.fila, 1)
+      if GetTime() - it.quando < 60 then comecar(it); return end
+    end
+  end
+
+  function baba.sair()
+    if baba.atual and not baba.saindo then baba.saindo = 0 end
+  end
+
+  f:SetScript("OnUpdate", function(_, passou)
+    local it = baba.atual
+    if not it then return end
+    if baba.saindo then
+      baba.saindo = baba.saindo + passou
+      local p = math.min(1, baba.saindo / 0.22)
+      balao:SetAlpha(1 - p)
+      posicionar(-baba.h * p * p)
+      if p >= 1 then proximo() end
+      return
+    end
+    baba.t = baba.t + passou
+    local sobe = it.pull and 0.15 or 0.40
+    local p = math.min(1, baba.t / sobe)
+    local y = -baba.h * ((1 - p) ^ 3) - baba.h * 0.03
+    if it.pull and p >= 1 then y = y + math.sin(baba.t * 45) * baba.h * 0.006 end
+    posicionar(y)
+    balao:SetAlpha(math.max(0, math.min(1, (baba.t - sobe * 0.7) / 0.15)))
+    if it.dur then
+      barra:SetWidth(math.max(1, baba.barraL * (1 - baba.t / it.dur)))
+      if baba.t >= it.dur then baba.sair() end
+    end
+  end)
+  balao:SetScript("OnClick", function() baba.sair() end)
+
+  local function por(it)
+    it.quando = GetTime()
+    if baba.atual then
+      if #baba.fila < 4 then table.insert(baba.fila, it) end
+    else
+      comecar(it)
+    end
+  end
+
+  -- Aviso normal. O chat recebe a versão direta, com todos os dados.
+  function baba.avisar(chave, pose, grande, d, chat)
+    if chat then msg(chat) end
+    if baba.combate then return end
+    por({ fala = sortear(chave, d or {}), pose = pose, grande = grande, dur = grande and 7 or 6 })
+    if grande then
+      PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master")
+    else
+      PlaySound(SOUNDKIT.TELL_MESSAGE or 3081, "Master")
+    end
+  end
+
+  -- Alarme de pull: passa na frente de tudo e só sai quando o jogador agir
+  function baba.pull()
+    baba.fila = {}
+    comecar({ fala = db.msgPull or sortear("PULL", {}), pose = "pull", grande = true, pull = true })
+  end
+
+  -- Pergunta os objetivos ao entrar; fica até o editor fechar
+  function baba.login()
+    comecar({ fala = sortear("LOGIN", {}), pose = "entrada", grande = true, login = true })
+  end
+
+  function baba.limpar()
+    baba.fila = {}
+    baba.sair()
+  end
+end
+
+---------------------------------------------------------------------------
+-- Alarme de pull: tela vermelha pulsando atrás da babá
 ---------------------------------------------------------------------------
 local alerta = CreateFrame("Frame", nil, UIParent)
 alerta:SetAllPoints(UIParent)
-alerta:SetFrameStrata("FULLSCREEN_DIALOG")
+alerta:SetFrameStrata("FULLSCREEN")
 alerta:Hide()
 
 local fundoAlerta = alerta:CreateTexture(nil, "BACKGROUND")
 fundoAlerta:SetAllPoints()
-fundoAlerta:SetColorTexture(1, 0, 0, 0.26)
-
-local chip = CreateFrame("Frame", nil, alerta, "BackdropTemplate")
-caixa(chip, { 0, 0, 0, 0.72 }, { 1, 0.35, 0.35, 1 })
-local chipTxt = texto(chip, 15, COR.branco)
-chipTxt:SetPoint("CENTER")
-chipTxt:SetJustifyH("CENTER")
-
-local txtAlerta = alerta:CreateFontString(nil, "OVERLAY")
-txtAlerta:SetFont(FONTE, 60, "THICKOUTLINE")
-txtAlerta:SetTextColor(1, 0.12, 0.12)
-txtAlerta:SetJustifyH("CENTER")
-txtAlerta:SetSpacing(6)
-
-local sub = CreateFrame("Frame", nil, alerta, "BackdropTemplate")
-caixa(sub, { 0, 0, 0, 0.65 }, { 0, 0, 0, 0 })
-local subTxt = texto(sub, 16, { 0.95, 0.93, 0.89 })
-subTxt:SetPoint("CENTER")
-subTxt:SetJustifyH("CENTER")
-subTxt:SetText(L.PULL_HINT)
-sub:SetSize(subTxt:GetStringWidth() + 32, 36)
-
--- A babá brava no meio da tela; texto em cima dela, dica embaixo
-local brava = alerta:CreateTexture(nil, "ARTWORK")
-brava:SetTexture(IMG_BRAVA)
-brava:SetSize(240, 240)
-brava:SetPoint("CENTER", UIParent, "CENTER", 0, -40)
-txtAlerta:SetPoint("BOTTOM", brava, "TOP", 0, 18)
-chip:SetPoint("BOTTOM", txtAlerta, "TOP", 0, 14)
-sub:SetPoint("TOP", brava, "BOTTOM", 0, -18)
-local bravaBorda = CreateFrame("Frame", nil, alerta, "BackdropTemplate")
-bravaBorda:SetPoint("TOPLEFT", brava, -3, 3)
-bravaBorda:SetPoint("BOTTOMRIGHT", brava, 3, -3)
-bravaBorda:SetBackdrop({ edgeFile = BRANCO8, edgeSize = 3 })
-bravaBorda:SetBackdropBorderColor(1, 0.25, 0.2, 1)
+fundoAlerta:SetColorTexture(1, 0, 0, 0.32)
 
 local pulso = alerta:CreateAnimationGroup()
 pulso:SetLooping("BOUNCE")
@@ -164,21 +360,15 @@ a:SetDuration(0.3)
 local alertando = false
 local testeAte = 0 -- /nanny teste: mantém o alarme na tela até esse momento
 local function iniciarAlerta()
-  txtAlerta:SetWidth(UIParent:GetWidth() - 80)
-  if txtAlerta.SetWordWrap then txtAlerta:SetWordWrap(true) end
-  if txtAlerta.SetMaxLines then txtAlerta:SetMaxLines(3) end
-  txtAlerta:SetText(db.msgPull)
-  chipTxt:SetText(string.format(L.PULL_CHIP, db.pullSeg))
-  chip:SetSize(chipTxt:GetStringWidth() + 36, 32)
-  if db.pullOverlay then fundoAlerta:Show() else fundoAlerta:Hide() end
-  alerta:Show()
-  pulso:Play()
+  if db.pullOverlay then alerta:Show(); pulso:Play() end
+  baba.pull()
   alertando = true
 end
 
 local function pararAlerta()
   pulso:Stop()
   alerta:Hide()
+  if baba.atual and baba.atual.pull then baba.sair() end
   alertando = false
 end
 
@@ -307,7 +497,6 @@ for i = 1, MAX_ITENS do
     if it.ok then
       if #pendentes() == 0 then
         PlaySound(SOUNDKIT.IG_QUEST_LIST_COMPLETE or 878, "Master")
-        msg(L.ALL_DONE_CHAT)
       else
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master")
       end
@@ -451,6 +640,7 @@ editor:Hide()
 tinsert(UISpecialFrames, "GoblinNannyEditor")
 editor:SetScript("OnHide", function(self)
   if self:IsShown() then return end -- só a UI escondida (Alt+Z)
+  if baba.atual and baba.atual.login then baba.sair() end
   if db then atualizarPainel(); painel:Show() end
 end)
 
@@ -541,7 +731,16 @@ end)
 ePlanos:SetPoint("BOTTOMLEFT", 24, 20)
 ePlanos:SetWidth(math.min(182, math.max(110, math.ceil(ePlanos.txt:GetStringWidth() or 0) + 24)))
 
-local function abrirEditor()
+local function abrirEditor(entrada)
+  editor:ClearAllPoints()
+  if entrada and not baba.combate then
+    baba.login()
+    local canto = db.lado == "R" and "TOPRIGHT" or "TOPLEFT"
+    editor:SetClampedToScreen(true)
+    editor:SetPoint(canto, UIParent, "BOTTOMLEFT", baba.balaoX, baba.balaoY - 10)
+  else
+    editor:SetPoint("CENTER", 0, 120)
+  end
   for i, c in ipairs(campos) do
     local it = db.itens and db.itens[i]
     c:SetText(it and it.t or "")
@@ -687,7 +886,7 @@ do
     { "bolsaMin",  L.CFG_BAG,     1,  0,  40,  false, "" },
   }
   local f = CreateFrame("Frame", "GoblinNannyConfig", UIParent, "BackdropTemplate")
-  f:SetSize(500, 62 + (#NUM + 2) * 34 + 70)
+  f:SetSize(500, 62 + (#NUM + 4) * 34 + 70)
   f:SetPoint("CENTER", 0, 20)
   f:SetFrameStrata("DIALOG")
   caixa(f, FUNDO_JANELA, BORDA_OURO)
@@ -723,6 +922,27 @@ do
     c:SetPoint("TOPRIGHT", -67, yy)
     c:SetScript("OnClick", function(s) db[op[1]] = s:GetChecked() and true or false end)
     table.insert(atualizar, function() c:SetChecked(db[op[1]]) end)
+  end
+
+  for _, op in ipairs({
+    { "tamanho", L.CFG_SIZE, { 1, 2, 3 }, { L.SIZE_1, L.SIZE_2, L.SIZE_3 } },
+    { "lado",    L.CFG_SIDE, { "L", "R" }, { L.SIDE_L, L.SIDE_R } },
+  }) do
+    local yy = linha(op[2])
+    local b
+    local function mostrar()
+      for i, v in ipairs(op[3]) do
+        if db[op[1]] == v then b.txt:SetText(op[4][i]) end
+      end
+    end
+    b = botao(f, 140, 26, "", "chip", function()
+      for i, v in ipairs(op[3]) do
+        if db[op[1]] == v then db[op[1]] = op[3][i % #op[3] + 1]; break end
+      end
+      mostrar()
+    end)
+    b:SetPoint("TOPRIGHT", -24, yy)
+    table.insert(atualizar, mostrar)
   end
 
   for _, op in ipairs(NUM) do
@@ -869,34 +1089,13 @@ boas:SetScript("OnHide", function(self)
   db.ocultarBoasVindas = bCheck:GetChecked() and true or false
   if abrirEditorDepois or not db.itens then
     abrirEditorDepois = false
-    C_Timer.After(0.1, abrirEditor)
+    C_Timer.After(0.1, function() abrirEditor(true) end)
   end
 end)
 
 local function abrirBoasVindas()
   bCheck:SetChecked(db.ocultarBoasVindas)
   boas:Show()
-end
-
----------------------------------------------------------------------------
--- Avisos
----------------------------------------------------------------------------
-local COR_AVISO = {
-  chegada = { r = 1,    g = 0.82, b = 0 },
-  cidade  = { r = 1,    g = 0.70, b = 0.25 },
-  pausa   = { r = 0.56, g = 0.83, b = 1 },
-  quest   = { r = 0.45, g = 1,    b = 0.50 },
-  bolsa   = { r = 1,    g = 0.55, b = 0.30 },
-  desvio  = { r = 0.85, g = 0.70, b = 1 },
-}
-
--- t vai pro meio da tela; tChat (opcional) é a versão completa pro chat
-local function avisoCentro(t, cor, tChat)
-  if RaidNotice_AddMessage and RaidWarningFrame then
-    RaidNotice_AddMessage(RaidWarningFrame, t, cor or COR_AVISO.chegada)
-  end
-  msg(tChat or t)
-  PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master")
 end
 
 ---------------------------------------------------------------------------
@@ -919,6 +1118,10 @@ end
 local function textoBolsa(l)
   if l == 0 then return L.BAG_FULL end
   return string.format(l == 1 and L.BAG_ALMOST_ONE or L.BAG_ALMOST_MANY, l)
+end
+
+local function avisarBolsa(l)
+  baba.avisar(l > 1 and "BOLSA" or "CHEIA", "bolsa", false, { n = l }, textoBolsa(l))
 end
 
 ---------------------------------------------------------------------------
@@ -1023,8 +1226,11 @@ local function avisoZona()
   for _, id in ipairs(ids) do avisadoQ[id] = agora end
   if #nomes > 0 then
     local completo = string.format(#nomes == 1 and L.QUEST_ZONE_ONE or L.QUEST_ZONE_MANY, #nomes, zona, listar(nomes))
-    local curto = (#nomes == 1) and completo or string.format(L.QUEST_ZONE_SHORT, #nomes, zona)
-    avisoCentro(curto, COR_AVISO.quest, completo)
+    if #nomes == 1 then
+      baba.avisar("QUEST", "quest", false, { q = nomes[1] }, completo)
+    else
+      baba.avisar("QUESTS", "quest", false, { n = #nomes }, completo)
+    end
   end
 end
 
@@ -1045,9 +1251,9 @@ local function avisoSubzona()
     end
   end
   if #nomes == 1 then
-    avisoCentro(string.format(L.QUEST_SUBZONE, nomes[1]), COR_AVISO.quest)
+    baba.avisar("QUEST", "quest", false, { q = nomes[1] }, string.format(L.QUEST_SUBZONE, nomes[1]))
   elseif #nomes > 1 then
-    avisoCentro(string.format(L.QUEST_ZONE_SHORT, #nomes, sub), COR_AVISO.quest,
+    baba.avisar("QUESTS", "quest", false, { n = #nomes },
       string.format(L.QUEST_ZONE_MANY, #nomes, sub, listar(nomes)))
   end
 end
@@ -1062,7 +1268,7 @@ local function avisoPerto()
       local d = math.sqrt((x - r.x) ^ 2 + (y - r.y) ^ 2)
       if d < db.questRaio and (avisadoQ[q.id] or 0) < agora - 180 then
         avisadoQ[q.id] = agora
-        avisoCentro(string.format(L.QUEST_NEAR, q.titulo), COR_AVISO.quest)
+        baba.avisar("QUEST", "quest", false, { q = q.titulo }, string.format(L.QUEST_NEAR, q.titulo))
       end
     end
   end
@@ -1133,22 +1339,20 @@ local ultimoLembreteCidade = -1000
 
 -- Ao chegar na cidade: reparo, trainer (níveis pares) e bolsa
 local function lembretesCidade(nivel)
-  local itens = {}
   local pior = piorDurabilidade()
   if pior and pior < db.reparoPct then
-    table.insert(itens, string.format(L.CITY_REPAIR, math.floor(pior)))
+    baba.avisar("REPARO", "cidade", true, { n = math.floor(pior) }, string.format(L.CITY_REPAIR, math.floor(pior)))
   end
   nivel = nivel or UnitLevel("player")
   local par = nivel - nivel % 2
   if par >= 2 and (cdb.treinou or 0) < par then
-    table.insert(itens, string.format(L.CITY_TRAINER, par))
+    baba.avisar("TRAINER", "cidade", true, { n = par }, string.format(L.CITY_TRAINER, par))
   end
   local l = espacosLivres()
   if l <= db.bolsaMin then
-    table.insert(itens, textoBolsa(l))
+    avisarBolsa(l)
     bolsaAvisada = true
   end
-  if #itens > 0 then avisoCentro(table.concat(itens, "  ·  "), COR_AVISO.chegada) end
 end
 
 local function checarBolsa()
@@ -1158,7 +1362,7 @@ local function checarBolsa()
     bolsaAvisada = false
   elseif not bolsaAvisada and not emCombate then
     bolsaAvisada = true
-    avisoCentro(textoBolsa(l), COR_AVISO.bolsa)
+    avisarBolsa(l)
   end
 end
 
@@ -1236,8 +1440,9 @@ end
 
 function ativ.checar(agora, ocupado)
   local lancando = castando or ocupado
-  local proximo = pendentes()[1]
-  proximo = proximo and encurtar(proximo, 40) or L.SET_GOALS_LOWER
+  local meta = pendentes()[1]
+  meta = meta and encurtar(meta, 40)
+  local proximo = meta or L.SET_GOALS_LOWER
 
   -- Espera por grupo ou fila (confere a cada 2 s)
   ativ.tFila = ativ.tFila + 0.25
@@ -1257,7 +1462,8 @@ function ativ.checar(agora, ocupado)
       and agora >= (ativ.proxFila or 0) then
     ativ.proxFila = agora + db.filaMin * 60
     ativ.avisou = agora
-    avisoCentro(string.format(L.QUEUE_WAIT, math.floor((agora - ativ.filaDesde) / 60), proximo), COR_AVISO.cidade)
+    local min = math.floor((agora - ativ.filaDesde) / 60)
+    baba.avisar("FILA", "bracos", true, { n = min, g = meta, plural = true }, string.format(L.QUEUE_WAIT, min, proximo))
     return
   end
 
@@ -1269,7 +1475,7 @@ function ativ.checar(agora, ocupado)
     elseif db.profMin > 0 and agora - ativ.profDesde >= db.profMin * 60 and agora >= (ativ.proxProf or 0) then
       ativ.proxProf = agora + db.profMin * 60
       ativ.avisou = agora
-      avisoCentro(L.CRAFT_IDLE, COR_AVISO.desvio)
+      baba.avisar("PROF", "bracos", true, { g = "" }, L.CRAFT_IDLE)
       return
     end
   end
@@ -1280,8 +1486,9 @@ function ativ.checar(agora, ocupado)
     if limite > 0 and agora - ativ.mexeu >= limite * 60 and agora >= (ativ.proxJanela or 0) then
       ativ.proxJanela = agora + limite * 60
       ativ.avisou = agora
-      avisoCentro(string.format(L.WINDOW_IDLE, L[ativ.janela], math.floor((agora - ativ.mexeu) / 60), proximo),
-        COR_AVISO.cidade)
+      local min = math.floor((agora - ativ.mexeu) / 60)
+      baba.avisar(ativ.janela == "W_AUCTION" and "LEILAO" or "JANELA", "bracos", true, { n = min, g = "", plural = true },
+        string.format(L.WINDOW_IDLE, L[ativ.janela], min, proximo))
     end
   end
 end
@@ -1331,7 +1538,7 @@ local function checar()
     if agora - cidadeDesde >= db.cidadeMin * 60 and agora >= proxCidade then
       local min = math.floor((agora - cidadeDesde) / 60)
       local p1 = pendentes()[1]
-      avisoCentro(string.format(L.CITY_IDLE, min, p1 and encurtar(p1, 40) or L.SET_GOALS_LOWER), COR_AVISO.cidade,
+      baba.avisar("CIDADE", "bracos", true, { n = min, g = p1 and encurtar(p1, 40), plural = true },
         string.format(L.CITY_IDLE, min, textoObjetivo() or L.SET_GOALS_LOWER))
       proxCidade = agora + db.cidadeMin * 60
     end
@@ -1347,7 +1554,8 @@ local function checar()
     paradoDesde, proxDesvio = agora, 0
   elseif db.desvioMin > 0 and agora - paradoDesde >= db.desvioMin * 60 and agora >= proxDesvio then
     local min = math.floor((agora - paradoDesde) / 60)
-    avisoCentro(string.format(L.IDLE_WORLD, min, (pendentes()[1]) or L.SET_GOALS_LOWER), COR_AVISO.desvio)
+    baba.avisar("MUNDO", "bracos", true, { n = min, g = "", plural = true },
+      string.format(L.IDLE_WORLD, min, (pendentes()[1]) or L.SET_GOALS_LOWER))
     proxDesvio = agora + db.desvioMin * 60
   end
 
@@ -1365,7 +1573,7 @@ local function checar()
       db.proxPausa = time() + db.pausaMin * 60
       if not emCombate then
         local min = math.floor((time() - db.sessaoInicio) / 60)
-        avisoCentro(string.format(L.BREAK_REMINDER, min), COR_AVISO.pausa)
+        baba.avisar("PAUSA", "pausa", false, { n = min, g = "", plural = true }, string.format(L.BREAK_REMINDER, min))
       end
     end
   end
@@ -1445,14 +1653,13 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     cdb.quests = cdb.quests or {}
     cdb.planos = cdb.planos or {}
     for k, v in pairs(PADRAO) do if db[k] == nil then db[k] = v end end
-    if (db.versao or 0) < 3 then
-      db.pullSeg = 3
-      db.msgPull = L.PULL_DEFAULT
-    elseif db.versao < 4 and db.msgPull == MSG_PULL_V3 then
-      -- v4: quem ainda usa a mensagem padrão antiga (pt) recebe a do seu idioma
-      db.msgPull = L.PULL_DEFAULT
+    if (db.versao or 0) < 3 then db.pullSeg = 3 end
+    -- v5: a mensagem padrão virou frases sorteadas; só fica a que o jogador escreveu
+    if (db.versao or 0) < 5 and (db.msgPull == L.PULL_DEFAULT or db.msgPull == MSG_PULL_V3
+        or db.msgPull == "HIT IT!\nSTOP STANDING STILL!") then
+      db.msgPull = nil
     end
-    db.versao = 4
+    db.versao = 5
     if db.objetivo and not db.itens then
       db.itens = { { t = db.objetivo, ok = db.feito or false } }
     end
@@ -1471,10 +1678,11 @@ ev:SetScript("OnEvent", function(_, e, arg1)
       db.proxPausa = nil
       db.itens = nil
       C_Timer.After(3, function()
-        if db.ocultarBoasVindas then abrirEditor() else abrirBoasVindas() end
+        if db.ocultarBoasVindas then abrirEditor(true) else abrirBoasVindas() end
       end)
     end
     emCombate = verdadeiro(UnitAffectingCombat, "player")
+    baba.combate = emCombate
     atacando, autoRepetindo = false, false
     atualizarPainel()
     if db.itens then painel:Show() end
@@ -1513,10 +1721,13 @@ ev:SetScript("OnEvent", function(_, e, arg1)
 
   elseif e == "PLAYER_REGEN_DISABLED" then
     emCombate = true
+    baba.combate = true
+    baba.limpar()
     ultimaAcao = GetTime()
     proxSom = 0
   elseif e == "PLAYER_REGEN_ENABLED" then
     emCombate = false
+    baba.combate = false
     pararAlerta()
     agendarBolsa()
     if avisoLugarPendente then
@@ -1603,7 +1814,18 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     msg(string.format(frase, v))
   elseif cmd == "obj" then
     abrirEditor()
-  elseif cmd == "planos" then
+  elseif cmd == "demo" then
+    -- mostra um aviso de exemplo (1 a 12), pra ver o visual ou tirar print
+    local meta = pendentes()[1] and encurtar(pendentes()[1], 40)
+    local D = {
+      { "LOGIN", "entrada", true }, { "REPARO", "cidade", true, 62 }, { "TRAINER", "cidade", true, UnitLevel("player") },
+      { "CIDADE", "bracos", true, 5 }, { "JANELA", "bracos", true, 2 }, { "LEILAO", "bracos", true, 5 },
+      { "PROF", "bracos", true }, { "FILA", "bracos", true, 10 }, { "MUNDO", "bracos", true, 3 },
+      { "QUEST", "quest", false }, { "BOLSA", "bolsa", false, 2 }, { "PAUSA", "pausa", false, 60 },
+    }
+    local d = D[tonumber(resto) or math.random(#D)] or D[1]
+    baba.limpar()
+    baba.avisar(d[1], d[2], d[3], { n = d[4], g = meta, q = "Panther Mastery" })
     janelas.abrirPlanos()
   elseif cmd == "config" then
     janelas.abrirConfig()
@@ -1617,7 +1839,9 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     db.pullAtivo = ligaDesliga(resto, db.pullAtivo); msg(db.pullAtivo and L.PULL_ON or L.PULL_OFF)
   elseif cmd == "tela" then
     db.pullOverlay = ligaDesliga(resto, db.pullOverlay); msg(db.pullOverlay and L.SCREEN_ON or L.SCREEN_OFF)
-  elseif cmd == "msg" and resto then
+  elseif cmd == "msg" and not resto then
+    db.msgPull = nil; msg(string.format(L.MSG_SET, "Goblin Nanny"))
+  elseif cmd == "msg" then
     resto = resto:gsub("\\n", "\n")
     db.msgPull = resto; msg(string.format(L.MSG_SET, resto))
   elseif cmd == "mostrar" then

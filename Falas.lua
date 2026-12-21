@@ -1,0 +1,198 @@
+-- Goblin Nanny: o que a babá fala. Impaciente e grossa como goblin, cuidadosa como avó.
+-- {n} número, {g} próximo objetivo, {q} nome da quest. Cada idioma adapta a piada, não traduz.
+local ADDON, ns = ...
+local F = {}
+
+F.ptBR = {
+  LOGIN    = { "Chegou, é? Então desembucha: qual é o plano de hoje?", "Nada de sair correndo sem rumo! Primeiro me diz o que vai fazer.", "Eu conheço você. Se não anotar, esquece. Escreve aí!" },
+  PULL     = { "TÁ ESPERANDO O QUÊ? BATE!", "BATE LOGO, QUE EU TÔ VENDO!", "LARGA DE ENROLAR E BATE!" },
+  REPARO   = { "Olha o estado dessa armadura! {n}%! Já pro ferreiro!", "Vai sair de casa assim, com tudo em {n}%? Vai consertar isso!", "{n}%! Eu remendo meia, não armadura. Procura um ferreiro!" },
+  TRAINER  = { "Nível {n} e batendo igual a um bebê. Vai no trainer!", "Tem skill nova no trainer. Vai aprender, que eu não crio burro!", "Nível {n}! Passa no trainer antes de aprontar por aí." },
+  CIDADE   = { "{n} minutos zanzando! E o objetivo: {g}?", "Já viu a cidade toda. Agora anda: {g}!", "Eu não te arrumei pra ficar na praça. Vai: {g}!" },
+  JANELA   = { "Vai resolver ou vai criar raiz aí?", "{n} minutos parado aí! Tem fila atrás de você, sabia?", "Pega o que precisa e vamos embora!" },
+  LEILAO   = { "Olhar preço não enche bolso. Compra ou sai!", "{n} minutos nesse leilão! Meu ouro chora só de ver.", "Fecha isso antes que você compre besteira!" },
+  PROF     = { "Começou, termina! Quem você acha que vai arrumar essa bagunça?", "Esse serviço não se faz sozinho. Mãos à obra!", "Abriu a oficina pra quê? Pra enfeite?" },
+  FILA     = { "{n} minutos esperando! Aproveita: {g}.", "Esse grupo não vem tão cedo. Vai adiantando: {g}.", "Esperar sentado é pra quem tem ouro. Vai: {g}!" },
+  MUNDO    = { "Ei! Dormiu aí? Nem eu cochilo tanto!", "{n} minutos sem mexer um dedo. Tá passando mal?", "Se for sair, avisa! Eu fico aqui feito boba esperando." },
+  SEMPLANO = { "E você nem me disse o que veio fazer! Clica no painel e escreve.", "Sem objetivo na lista? Assim você só gasta o meu tempo!" },
+  QUEST    = { "{q} tá pronta! Vai lá buscar o que te devem.", "Fez o serviço, agora cobra! Entrega {q}.", "Vai passar direto? {q} se entrega aqui!" },
+  QUESTS   = { "{n} quests prontas! Vai lá buscar o que te devem.", "Fez o serviço, agora cobra! São {n} quests pra entregar.", "Vai passar direto? Tem {n} quests pra entregar aqui!" },
+  BOLSA    = { "Só {n} espaços! Pra que tanta tralha, criatura?", "{n} espaços livres. Joga fora esse lixo ou vende!", "Essa bolsa vai estourar, e quem costura sou eu! Só {n} espaços." },
+  CHEIA    = { "Não cabe mais nada! Pra que tanta tralha, criatura?", "Bolsa lotada. Joga fora esse lixo ou vende!", "Essa bolsa vai estourar, e quem costura sou eu!" },
+  PAUSA    = { "{n} minutos sem parar! Levanta e estica essas pernas. Já!", "Larga esse mouse 5 minutinhos. O mundo não foge.", "Vai beber água e descansar essa vista. Eu tomo conta aqui." },
+}
+
+F.enUS = {
+  LOGIN    = { "Oh, you showed up. Well, spit it out: what's the plan today?", "No running off without a plan! First you tell me what you're doing.", "I know you. If it's not written down, it's forgotten. Write!" },
+  PULL     = { "WHAT ARE YOU WAITING FOR? HIT IT!", "HIT IT! I'M WATCHING YOU!", "QUIT DAWDLING AND HIT IT!" },
+  REPARO   = { "Look at the state of that armor! {n}%! To the smith, now!", "You're going out like that? At {n}%? Go get it fixed!", "{n}%! I darn socks, not armor. Find a blacksmith!" },
+  TRAINER  = { "Level {n} and you still hit like a baby. See your trainer!", "Your trainer has new skills. Go learn, I'm not raising a dunce!", "Level {n}! Trainer first, trouble later." },
+  CIDADE   = { "{n} minutes of loitering! What about this: {g}?", "You've seen the whole town. Now march: {g}!", "I didn't dress you up to stand in the square. Go: {g}!" },
+  JANELA   = { "Are you buying, or growing roots?", "{n} minutes standing there! There's a line behind you, you know.", "Grab what you need and let's go!" },
+  LEILAO   = { "Window shopping never filled a purse. Buy or get out!", "{n} minutes at this auction! My gold weeps just watching.", "Close that before you buy something stupid!" },
+  PROF     = { "You started it, you finish it! Who do you think cleans up this mess?", "That work won't do itself. Get those hands moving!", "You opened the workshop for what? Decoration?" },
+  FILA     = { "{n} minutes of waiting! Make yourself useful: {g}.", "That group isn't coming any time soon. Get on with: {g}.", "Sitting around is for rich folk. Go: {g}!" },
+  MUNDO    = { "Hey! Asleep? Even I don't nap that much!", "{n} minutes without lifting a finger. Are you ill?", "Tell me when you leave! I'm standing here like a fool." },
+  SEMPLANO = { "And you never even told me your plan! Click the panel and write it down.", "No goals on the list? Then you're just wasting my time!" },
+  QUEST    = { "{q} is done! Go collect what they owe you.", "You did the work, now get paid! Turn in {q}.", "Walking right past? {q} gets turned in here!" },
+  QUESTS   = { "{n} quests done! Go collect what they owe you.", "You did the work, now get paid! {n} quests to turn in.", "Walking right past? {n} quests get turned in here!" },
+  BOLSA    = { "Only {n} slots! What is all this junk for, child?", "{n} free slots. Sell that rubbish or throw it out!", "That bag will burst, and guess who does the sewing! Only {n} slots." },
+  CHEIA    = { "Nothing else fits! What is all this junk for, child?", "Bags stuffed. Sell that rubbish or throw it out!", "That bag will burst, and guess who does the sewing!" },
+  PAUSA    = { "{n} minutes nonstop! Up, and stretch those legs. Now!", "Put that mouse down for 5 minutes. The world isn't going anywhere.", "Drink some water and rest those eyes. I'll keep watch." },
+}
+
+F.deDE = {
+  LOGIN    = { "Ach, auch schon da? Raus damit: Was steht heute an?", "Hier wird nicht planlos losgerannt! Erst sagst du mir, was du vorhast.", "Ich kenne dich. Was nicht auf dem Zettel steht, ist vergessen. Schreib!" },
+  PULL     = { "WORAUF WARTEST DU? HAU DRAUF!", "HAU DRAUF! ICH SEHE ALLES!", "SCHLUSS MIT TRÖDELN! HAU DRAUF!" },
+  REPARO   = { "Wie sieht denn die Rüstung aus! {n}%! Ab zum Schmied!", "So gehst du mir nicht vor die Tür! Alles auf {n}%! Reparieren!", "{n}%! Ich stopfe Socken, keine Rüstungen. Such dir einen Schmied!" },
+  TRAINER  = { "Stufe {n} und haust zu wie ein Säugling. Ab zum Lehrer!", "Der Lehrer hat was Neues. Geh lernen, ich ziehe hier keinen Dummkopf groß!", "Stufe {n}! Erst zum Lehrer, dann Unfug treiben." },
+  CIDADE   = { "{n} Minuten Herumlungern! Und was ist mit: {g}?", "Die Stadt kennst du jetzt. Abmarsch: {g}!", "Ich hab dich nicht fein gemacht, damit du am Marktplatz stehst. Los: {g}!" },
+  JANELA   = { "Wird das was, oder schlägst du Wurzeln?", "{n} Minuten stehst du da! Hinter dir ist eine Schlange!", "Nimm, was du brauchst, und dann weiter!" },
+  LEILAO   = { "Vom Gucken wird keiner satt. Kaufen oder raus!", "{n} Minuten im Auktionshaus! Mein Gold weint beim Zusehen.", "Mach das zu, bevor du Unsinn kaufst!" },
+  PROF     = { "Angefangen wird fertig gemacht! Wer räumt das sonst auf?", "Die Arbeit macht sich nicht von allein. An die Arbeit!", "Wozu ist die Werkstatt offen? Zur Zierde?" },
+  FILA     = { "{n} Minuten Warterei! Mach dich nützlich: {g}.", "Die Gruppe kommt so bald nicht. Mach derweil: {g}.", "Herumsitzen ist was für Reiche. Los: {g}!" },
+  MUNDO    = { "He! Eingeschlafen? So viel döse nicht mal ich!", "{n} Minuten keinen Finger gerührt. Bist du krank?", "Sag Bescheid, wenn du gehst! Ich steh hier wie bestellt und nicht abgeholt." },
+  SEMPLANO = { "Und deinen Plan hast du mir auch nicht verraten! Klick aufs Fenster und schreib ihn auf.", "Kein Ziel auf der Liste? Du verschwendest meine Zeit!" },
+  QUEST    = { "{q} ist fertig! Hol dir, was man dir schuldet.", "Arbeit getan, jetzt wird kassiert! Gib {q} ab.", "Einfach vorbeilaufen? {q} wird hier abgegeben!" },
+  QUESTS   = { "{n} Quests fertig! Hol dir, was man dir schuldet.", "Arbeit getan, jetzt wird kassiert! {n} Quests abgeben.", "Einfach vorbeilaufen? Hier gibst du {n} Quests ab!" },
+  BOLSA    = { "Nur {n} Plätze! Wozu der ganze Plunder, Kind?", "{n} freie Plätze. Verkauf den Müll oder wirf ihn weg!", "Die Tasche platzt gleich, und wer näht sie? Ich! Nur {n} Plätze." },
+  CHEIA    = { "Da passt nichts mehr rein! Wozu der ganze Plunder, Kind?", "Tasche voll. Verkauf den Müll oder wirf ihn weg!", "Die Tasche platzt gleich, und wer näht sie? Ich!" },
+  PAUSA    = { "{n} Minuten am Stück! Hoch mit dir und Beine strecken. Sofort!", "Leg die Maus fünf Minuten weg. Die Welt läuft nicht davon.", "Trink ein Glas Wasser und ruh die Augen aus. Ich passe hier auf." },
+}
+
+F.frFR = {
+  LOGIN    = { "Ah, te voilà ! Allez, accouche : c'est quoi le programme ?", "On ne file pas à l'aventure sans plan ! D'abord, tu me dis ce que tu fais.", "Je te connais. Si ce n'est pas écrit, c'est oublié. Écris !" },
+  PULL     = { "T'ATTENDS QUOI ? TAPE !", "TAPE ! JE TE VOIS, HEIN !", "ARRÊTE DE TRAÎNER ET TAPE !" },
+  REPARO   = { "Regarde-moi l'état de cette armure ! {n}% ! File chez le forgeron !", "Tu comptes sortir comme ça, à {n}% ? Va me réparer ça !", "{n}% ! Je reprise les chaussettes, pas les armures. Trouve un forgeron !" },
+  TRAINER  = { "Niveau {n} et ça tape comme un nourrisson. Va voir ton maître !", "Ton maître a du nouveau. Va apprendre, je n'élève pas des ânes !", "Niveau {n} ! Le maître d'abord, les bêtises après." },
+  CIDADE   = { "{n} minutes à traînasser ! Et ça alors : {g} ?", "Tu as vu toute la ville. Maintenant, ouste : {g} !", "Je ne t'ai pas mis tes beaux habits pour rester sur la place. Allez : {g} !" },
+  JANELA   = { "Tu te décides ou tu prends racine ?", "{n} minutes sans bouger ! Il y a la queue derrière toi, tu sais.", "Prends ce qu'il te faut et on s'en va !" },
+  LEILAO   = { "Regarder les prix ne remplit pas la bourse. Achète ou sors !", "{n} minutes à l'hôtel des ventes ! Mon or en pleure.", "Ferme ça avant d'acheter une ânerie !" },
+  PROF     = { "On finit ce qu'on commence ! Qui va ranger ce bazar, à ton avis ?", "Ce travail ne se fera pas tout seul. Au boulot !", "Tu as ouvert l'atelier pour quoi ? Pour décorer ?" },
+  FILA     = { "{n} minutes d'attente ! Rends-toi utile : {g}.", "Ce groupe n'est pas près d'arriver. Avance donc : {g}.", "Attendre les bras croisés, c'est pour les riches. Allez : {g} !" },
+  MUNDO    = { "Hé ! Tu dors ? Même moi, je ne fais pas autant la sieste !", "{n} minutes sans lever le petit doigt. Tu es malade ?", "Préviens quand tu pars ! Je fais le pied de grue, moi." },
+  SEMPLANO = { "Et tu ne m'as même pas dit ton programme ! Clique sur le panneau et écris.", "Aucun objectif sur la liste ? Tu me fais perdre mon temps !" },
+  QUEST    = { "{q}, c'est fini ! Va chercher ce qu'on te doit.", "Tout travail mérite salaire ! Va rendre {q}.", "Tu passes tout droit ? {q}, ça se rend ici !" },
+  QUESTS   = { "{n} quêtes finies ! Va chercher ce qu'on te doit.", "Tout travail mérite salaire ! {n} quêtes à rendre.", "Tu passes tout droit ? Il y a {n} quêtes à rendre ici !" },
+  BOLSA    = { "Plus que {n} places ! C'est quoi tout ce fatras, mon petit ?", "{n} places libres. Vends-moi ces saletés ou jette-les !", "Ce sac va craquer, et qui va le recoudre ? Bibi ! Plus que {n} places." },
+  CHEIA    = { "Plus rien ne rentre ! C'est quoi tout ce fatras, mon petit ?", "Sac plein. Vends-moi ces saletés ou jette-les !", "Ce sac va craquer, et qui va le recoudre ? Bibi !" },
+  PAUSA    = { "{n} minutes sans arrêt ! Debout, on se dégourdit les jambes. Tout de suite !", "Lâche cette souris 5 minutes. Le monde ne va pas s'envoler.", "Va boire de l'eau et reposer tes yeux. Je monte la garde." },
+}
+
+F.esES = {
+  LOGIN    = { "¿Ya era hora, no? Venga, desembucha: ¿qué plan hay hoy?", "¡Nada de salir corriendo sin rumbo! Primero me dices qué vas a hacer.", "Que nos conocemos. Lo que no se apunta, se olvida. ¡Escribe!" },
+  PULL     = { "¿A QUÉ ESPERAS? ¡PEGA!", "¡PEGA YA, QUE TE ESTOY VIENDO!", "¡DEJA DE HACER EL VAGO Y PEGA!" },
+  REPARO   = { "¡Mira cómo llevas esa armadura! ¡{n}%! ¡Al herrero ahora mismo!", "¿Vas a salir así, con todo al {n}%? ¡Ve a repararlo!", "¡{n}%! Yo zurzo calcetines, no armaduras. ¡Busca un herrero!" },
+  TRAINER  = { "Nivel {n} y pegas como un bebé. ¡Al instructor!", "El instructor tiene cosas nuevas. ¡A aprender, que yo no crío burros!", "¡Nivel {n}! Primero el instructor, luego las trastadas." },
+  CIDADE   = { "¡{n} minutos dando vueltas! ¿Y esto qué: {g}?", "Ya has visto toda la ciudad. ¡Andando: {g}!", "No te he puesto de punta en blanco para estar en la plaza. ¡Venga: {g}!" },
+  JANELA   = { "¿Te decides o vas a echar raíces?", "¡{n} minutos ahí de pie! Hay cola detrás, ¿sabes?", "¡Coge lo que necesites y vámonos!" },
+  LEILAO   = { "Mirar precios no llena la bolsa. ¡Compra o fuera!", "¡{n} minutos en la subasta! Mi oro llora solo de verlo.", "¡Cierra eso antes de que compres una tontería!" },
+  PROF     = { "¡Lo que se empieza se acaba! ¿Quién crees que recoge este desastre?", "Ese trabajo no se hace solo. ¡Manos a la obra!", "¿Para qué has abierto el taller? ¿De adorno?" },
+  FILA     = { "¡{n} minutos esperando! Aprovecha: {g}.", "Ese grupo va para largo. Ve adelantando: {g}.", "Esperar sentado es de ricos. ¡Venga: {g}!" },
+  MUNDO    = { "¡Eh! ¿Te has dormido? ¡Ni yo echo tantas siestas!", "{n} minutos sin mover un dedo. ¿Te encuentras mal?", "¡Si te vas, avisa! Y yo aquí esperando como una tonta." },
+  SEMPLANO = { "¡Y ni me has dicho a qué venías! Haz clic en el panel y escríbelo.", "¿Ningún objetivo en la lista? ¡Me haces perder el tiempo!" },
+  QUEST    = { "¡{q} está lista! Ve a cobrar lo que te deben.", "Trabajo hecho, ¡ahora a cobrar! Entrega {q}.", "¿Vas a pasar de largo? ¡{q} se entrega aquí!" },
+  QUESTS   = { "¡{n} misiones listas! Ve a cobrar lo que te deben.", "Trabajo hecho, ¡ahora a cobrar! {n} misiones por entregar.", "¿Vas a pasar de largo? ¡Aquí se entregan {n} misiones!" },
+  BOLSA    = { "¡Solo {n} huecos! ¿Para qué tanto trasto, criatura?", "{n} huecos libres. ¡Vende esa basura o tírala!", "¡Esa bolsa va a reventar, y la que cose soy yo! Solo {n} huecos." },
+  CHEIA    = { "¡Ya no cabe nada! ¿Para qué tanto trasto, criatura?", "Bolsa llena. ¡Vende esa basura o tírala!", "¡Esa bolsa va a reventar, y la que cose soy yo!" },
+  PAUSA    = { "¡{n} minutos sin parar! Levántate y estira las piernas. ¡Ya!", "Suelta ese ratón 5 minutitos. El mundo no se va a ir.", "Ve a beber agua y descansa la vista. Yo vigilo." },
+}
+F.esMX = F.esES
+
+F.ruRU = {
+  LOGIN    = { "Явление! Ну, выкладывай: какие планы на сегодня?", "Никакой беготни без толку! Сначала скажи, чем займёшься.", "Знаю я тебя. Что не записано, то забыто. Пиши!" },
+  PULL     = { "ЧЕГО ЖДЁМ? БЕЙ!", "БЕЙ ДАВАЙ, Я ВСЁ ВИЖУ!", "ХВАТИТ КОПАТЬСЯ, БЕЙ!" },
+  REPARO   = { "Ты посмотри на эту броню! {n}%! Живо к кузнецу!", "И в таком виде на улицу? Всё на {n}%! Марш чинить!", "{n}%! Я штопаю носки, а не доспехи. Ищи кузнеца!" },
+  TRAINER  = { "Уровень {n}, а бьёшь как младенец. К учителю!", "У учителя есть новенькое. Учись, я неучей не ращу!", "Уровень {n}! Сначала к учителю, потом шалить." },
+  CIDADE   = { "{n} мин. слоняешься! А как же: {g}?", "Весь город уже видели. Шагом марш: {g}!", "Не для того я тебя наряжала, чтобы на площади торчать. Вперёд: {g}!" },
+  JANELA   = { "Берёшь или корни пускаешь?", "{n} мин. стоишь! За тобой, между прочим, очередь.", "Бери что нужно и пошли отсюда!" },
+  LEILAO   = { "От разглядывания цен кошель не толстеет. Покупай или уходи!", "{n} мин. на аукционе! Моё золото плачет, глядя на это.", "Закрывай, пока не купили какую-нибудь ерунду!" },
+  PROF     = { "Начали — заканчиваем! Кто, по-твоему, это убирать будет?", "Работа сама себя не сделает. За дело!", "Мастерскую зачем открыли? Для красоты?" },
+  FILA     = { "{n} мин. ожидания! Займись делом: {g}.", "Эта группа ещё не скоро. А пока: {g}.", "Сидеть и ждать — для богатых. Вперёд: {g}!" },
+  MUNDO    = { "Эй! Уснули там? Даже я столько не дремлю!", "{n} мин. и пальцем не шевельнули. Заболели, что ли?", "Уходишь — предупреждай! Стою тут как дура, жду." },
+  SEMPLANO = { "А о планах мне ни слова! Щёлкни по панели и запиши.", "Список целей пуст? Только время моё тратишь!" },
+  QUEST    = { "Готово: {q}! Иди забери, что тебе должны.", "Дело сделано, пора за платой! Сдавай: {q}.", "Мимо идёшь? Это сдают здесь: {q}!" },
+  QUESTS   = { "Готовых заданий: {n}! Иди забери, что тебе должны.", "Дело сделано, пора за платой! Заданий к сдаче: {n}.", "Мимо идёшь? Здесь сдают задания: {n}!" },
+  BOLSA    = { "Свободных мест: {n}! Зачем тебе столько хлама, дитя?", "Мест осталось: {n}. Продай этот мусор или выброси!", "Сумка сейчас лопнет, а зашивать мне! Мест осталось: {n}." },
+  CHEIA    = { "Больше ничего не влезет! Зачем тебе столько хлама, дитя?", "Сумка битком. Продай этот мусор или выброси!", "Сумка сейчас лопнет, а зашивать мне!" },
+  PAUSA    = { "{n} мин. без перерыва! Встать и размять ноги. Живо!", "Оставь мышку на пять минут. Мир никуда не денется.", "Попей водички и дай глазам отдохнуть. Я тут покараулю." },
+}
+
+F.zhCN = {
+  LOGIN    = { "哟，总算来了？快说，今天打算干什么？", "别没头没脑地乱跑！先告诉我你要做什么。", "我还不知道你？不写下来准忘。快写！" },
+  PULL     = { "愣着干嘛？打啊！", "快打！我盯着你呢！", "别磨蹭了，打！" },
+  REPARO   = { "看看你这身破烂！只剩 {n}% 了！快去找铁匠！", "就这样出门？耐久才 {n}%！赶紧去修！", "{n}%！我只会补袜子，不会补盔甲。找铁匠去！" },
+  TRAINER  = { "{n} 级了，打人还跟挠痒似的。去找训练师！", "训练师那儿有新技能。快去学，我可不养笨蛋！", "{n} 级了！先去找训练师，再去闯祸。" },
+  CIDADE   = { "瞎逛 {n} 分钟了！这事儿呢：{g}？", "整座城你都逛遍了。快走：{g}！", "给你收拾得整整齐齐，可不是让你站广场的。快去：{g}！" },
+  JANELA   = { "你是来办事的，还是来扎根的？", "站了 {n} 分钟了！后面还有人排队呢。", "拿了要的东西就走！" },
+  LEILAO   = { "光看价钱，钱包可鼓不起来。要么买，要么走！", "在拍卖行泡了 {n} 分钟！我的金币看了都想哭。", "快关掉，省得你又乱买东西！" },
+  PROF     = { "做事要有始有终！这烂摊子指望谁收拾？", "活儿不会自己干完。动手！", "工坊开着干嘛？当摆设啊？" },
+  FILA     = { "等了 {n} 分钟了！别闲着：{g}。", "这队伍一时半会儿来不了。先去：{g}。", "干坐着等是有钱人的事。快去：{g}！" },
+  MUNDO    = { "喂！睡着啦？我老太婆都没你能睡！", "{n} 分钟一根手指都没动。生病了？", "要走也说一声！害我在这儿傻等。" },
+  SEMPLANO = { "你还没告诉我来干嘛呢！点一下面板，写上。", "清单上一个目标都没有？净浪费我的时间！" },
+  QUEST    = { "“{q}”完成了！去把该得的拿回来。", "活儿干完了，该收钱了！去交“{q}”。", "就这么走过去？“{q}”就在这儿交！" },
+  QUESTS   = { "{n} 个任务完成了！去把该得的拿回来。", "活儿干完了，该收钱了！有 {n} 个任务要交。", "就这么走过去？这儿有 {n} 个任务要交！" },
+  BOLSA    = { "只剩 {n} 格了！孩子，你攒这么多破烂干嘛？", "还剩 {n} 格。那些垃圾要么卖，要么扔！", "包都快撑破了，到头来还得我缝！只剩 {n} 格。" },
+  CHEIA    = { "塞不下了！孩子，你攒这么多破烂干嘛？", "包满了。那些垃圾要么卖，要么扔！", "包都快撑破了，到头来还得我缝！" },
+  PAUSA    = { "连着玩了 {n} 分钟！起来活动活动腿脚，马上！", "放下鼠标歇五分钟，这世界跑不了。", "去喝口水，让眼睛歇歇。这儿我看着。" },
+}
+
+F.zhTW = {
+  LOGIN    = { "唷，總算來了？快說，今天打算做什麼？", "別沒頭沒腦地亂跑！先告訴我你要做什麼。", "我還不了解你？不寫下來準忘。快寫！" },
+  PULL     = { "發什麼呆？打啊！", "快打！我盯著你呢！", "別拖拖拉拉了，打！" },
+  REPARO   = { "看看你這身破爛！只剩 {n}% 了！快去找鐵匠！", "就這樣出門？耐久才 {n}%！趕快去修！", "{n}%！我只會補襪子，不會補盔甲。找鐵匠去！" },
+  TRAINER  = { "{n} 級了，打人還像在搔癢。去找訓練師！", "訓練師那裡有新技能。快去學，我可不養笨蛋！", "{n} 級了！先去找訓練師，再去闖禍。" },
+  CIDADE   = { "閒晃 {n} 分鐘了！這件事呢：{g}？", "整座城你都逛遍了。快走：{g}！", "幫你打扮得整整齊齊，可不是讓你站廣場的。快去：{g}！" },
+  JANELA   = { "你是來辦事的，還是來生根的？", "站了 {n} 分鐘了！後面還有人在排隊呢。", "拿了要的東西就走！" },
+  LEILAO   = { "光看價錢，荷包可不會變鼓。要嘛買，要嘛走！", "在拍賣場泡了 {n} 分鐘！我的金幣看了都想哭。", "快關掉，省得你又亂買東西！" },
+  PROF     = { "做事要有始有終！這爛攤子指望誰收拾？", "工作不會自己做完。動手！", "工坊開著幹嘛？當擺飾啊？" },
+  FILA     = { "等了 {n} 分鐘了！別閒著：{g}。", "這隊伍一時半刻來不了。先去：{g}。", "乾坐著等是有錢人的事。快去：{g}！" },
+  MUNDO    = { "喂！睡著啦？我老太婆都沒你會睡！", "{n} 分鐘一根手指都沒動。生病了？", "要走也說一聲！害我在這裡傻等。" },
+  SEMPLANO = { "你還沒告訴我來做什麼呢！點一下面板，寫上去。", "清單上一個目標都沒有？淨浪費我的時間！" },
+  QUEST    = { "「{q}」完成了！去把該得的拿回來。", "工作做完，該收錢了！去交「{q}」。", "就這樣走過去？「{q}」就在這裡交！" },
+  QUESTS   = { "{n} 個任務完成了！去把該得的拿回來。", "工作做完，該收錢了！有 {n} 個任務要交。", "就這樣走過去？這裡有 {n} 個任務要交！" },
+  BOLSA    = { "只剩 {n} 格了！孩子，你囤這麼多破爛幹嘛？", "還剩 {n} 格。那些垃圾要嘛賣，要嘛丟！", "背包都快撐破了，到頭來還得我縫！只剩 {n} 格。" },
+  CHEIA    = { "塞不下了！孩子，你囤這麼多破爛幹嘛？", "背包滿了。那些垃圾要嘛賣，要嘛丟！", "背包都快撐破了，到頭來還得我縫！" },
+  PAUSA    = { "連續玩了 {n} 分鐘！起來動動腿，馬上！", "放下滑鼠歇五分鐘，這世界跑不掉。", "去喝口水，讓眼睛休息一下。這裡我看著。" },
+}
+
+F.koKR = {
+  LOGIN    = { "이제야 왔구먼? 어서 말해 봐, 오늘은 뭘 할 셈이야?", "무작정 뛰쳐나갈 생각 마! 뭘 할지부터 말해.", "내가 널 모르겠니? 안 적으면 까먹잖아. 어서 적어!" },
+  PULL     = { "뭘 꾸물대? 때려!", "어서 때려! 다 보고 있다!", "그만 뭉그적대고 때려!" },
+  REPARO   = { "갑옷 꼴이 그게 뭐야! {n}%! 당장 대장장이한테 가!", "그 꼴로 나가려고? 내구도가 {n}%야! 가서 고쳐!", "{n}%! 난 양말이나 꿰매지 갑옷은 못 꿰매. 대장장이를 찾아가!" },
+  TRAINER  = { "{n}레벨인데 주먹이 갓난아기 수준이야. 상급자한테 가!", "상급자한테 새 기술이 있대. 가서 배워, 난 바보는 안 키워!", "{n}레벨! 말썽은 상급자부터 만나고 부려." },
+  CIDADE   = { "{n}분째 어슬렁! 이건 어쩌고: {g}?", "도시 구경은 다 했잖아. 어서 가: {g}!", "광장에 서 있으라고 단장해 준 거 아니야. 어서: {g}!" },
+  JANELA   = { "볼일을 볼 거야, 뿌리를 내릴 거야?", "{n}분째 서 있네! 뒤에 줄 선 거 안 보여?", "필요한 것만 챙겨서 얼른 가자!" },
+  LEILAO   = { "가격만 본다고 주머니가 차니? 사든가 나오든가!", "경매장에서 {n}분째! 내 금화가 다 울겠다.", "쓸데없는 거 사기 전에 얼른 닫아!" },
+  PROF     = { "시작했으면 끝을 봐야지! 이 난장판은 누가 치우라고?", "일이 저절로 되는 줄 알아? 손을 움직여!", "작업대는 왜 펼쳤어? 장식이야?" },
+  FILA     = { "{n}분째 기다리는 중! 그동안 이거라도 해: {g}.", "그 파티 금방 안 와. 미리 해 둬: {g}.", "앉아서 기다리는 건 부자나 하는 거야. 어서: {g}!" },
+  MUNDO    = { "얘! 자니? 나도 그렇게는 안 졸아!", "{n}분째 손가락 하나 까딱 안 하네. 어디 아프니?", "나갈 거면 말을 해야지! 바보처럼 기다리고 있잖아." },
+  SEMPLANO = { "뭐 하러 왔는지 말도 안 했잖아! 창을 눌러서 적어.", "목록에 목표가 하나도 없어? 내 시간만 축내는구나!" },
+  QUEST    = { "'{q}' 끝났네! 가서 받을 거 받아 와.", "일을 했으면 값을 받아야지! '{q}' 완료하러 가.", "그냥 지나치려고? '{q}', 여기서 완료하는 거야!" },
+  QUESTS   = { "퀘스트 {n}개 끝났네! 가서 받을 거 받아 와.", "일을 했으면 값을 받아야지! 완료할 퀘스트가 {n}개야.", "그냥 지나치려고? 여기서 완료할 퀘스트가 {n}개야!" },
+  BOLSA    = { "겨우 {n}칸 남았어! 이 잡동사니는 다 뭐니, 얘야?", "빈칸이 {n}개야. 그 쓰레기 팔든가 버리든가!", "가방 터지겠다, 꿰매는 건 또 나고! 겨우 {n}칸 남았어." },
+  CHEIA    = { "더는 안 들어가! 이 잡동사니는 다 뭐니, 얘야?", "가방이 꽉 찼어. 그 쓰레기 팔든가 버리든가!", "가방 터지겠다, 꿰매는 건 또 나고!" },
+  PAUSA    = { "{n}분을 내리 했어! 일어나서 다리 좀 펴. 당장!", "마우스 5분만 내려놔. 세상 어디 안 가.", "물 마시고 눈 좀 쉬어. 여긴 내가 지킬게." },
+}
+
+F.itIT = {
+  LOGIN    = { "Ah, eccoti! Avanti, sputa il rospo: che si fa oggi?", "Niente corse a vuoto! Prima mi dici cosa vai a fare.", "Ti conosco. Se non lo scrivi, te lo scordi. Scrivi!" },
+  PULL     = { "MA CHE ASPETTI? PICCHIA!", "PICCHIA, CHE TI VEDO!", "BASTA CINCISCHIARE, PICCHIA!" },
+  REPARO   = { "Guarda com'è ridotta quell'armatura! {n}%! Fila dal fabbro!", "Vuoi uscire così, con tutto al {n}%? Vai a riparare!", "{n}%! Io rammendo calzini, non armature. Trova un fabbro!" },
+  TRAINER  = { "Livello {n} e meni come un neonato. Vai dall'istruttore!", "L'istruttore ha roba nuova. Vai a imparare, io non cresco somari!", "Livello {n}! Prima l'istruttore, poi i guai." },
+  CIDADE   = { "{n} minuti a gironzolare! E questo: {g}?", "La città l'hai vista tutta. Adesso marsch: {g}!", "Mica ti vesto a festa per stare in piazza. Forza: {g}!" },
+  JANELA   = { "Ti decidi o metti radici?", "{n} minuti lì in piedi! C'è la fila dietro, sai?", "Prendi quello che ti serve e andiamo!" },
+  LEILAO   = { "A guardare i prezzi non si riempie la borsa. Compra o fuori!", "{n} minuti a quest'asta! Il mio oro piange solo a vederti.", "Chiudi, prima di comprare una sciocchezza!" },
+  PROF     = { "Chi comincia finisce! Chi credi che pulisca questo disastro?", "Quel lavoro non si fa da solo. Al lavoro!", "Hai aperto la bottega per cosa? Per bellezza?" },
+  FILA     = { "{n} minuti di attesa! Renditi utile: {g}.", "Quel gruppo non arriva tanto presto. Intanto: {g}.", "Aspettare in panciolle è roba da ricchi. Forza: {g}!" },
+  MUNDO    = { "Ehi! Dormi? Nemmeno io schiaccio tanti pisolini!", "{n} minuti senza muovere un dito. Stai male?", "Se te ne vai, avvisa! E io qui ad aspettare come una scema." },
+  SEMPLANO = { "E non mi hai nemmeno detto che devi fare! Clicca sul pannello e scrivi.", "Nessun obiettivo in lista? Mi fai solo perdere tempo!" },
+  QUEST    = { "{q}: fatta! Vai a prendere quello che ti devono.", "Lavoro finito, ora si incassa! Consegna {q}.", "Tiri dritto? {q} si consegna qui!" },
+  QUESTS   = { "{n} missioni fatte! Vai a prendere quello che ti devono.", "Lavoro finito, ora si incassa! {n} missioni da consegnare.", "Tiri dritto? Qui si consegnano {n} missioni!" },
+  BOLSA    = { "Solo {n} spazi! Ma che te ne fai di tutte 'ste cianfrusaglie?", "{n} spazi liberi. Vendi quella robaccia o buttala!", "Quella borsa scoppia, e poi chi cuce? Io! Solo {n} spazi." },
+  CHEIA    = { "Non ci sta più niente! Ma che te ne fai di tutte 'ste cianfrusaglie?", "Borsa piena. Vendi quella robaccia o buttala!", "Quella borsa scoppia, e poi chi cuce? Io!" },
+  PAUSA    = { "{n} minuti di fila! In piedi e sgranchisci le gambe. Subito!", "Molla quel mouse 5 minuti. Il mondo non scappa.", "Vai a bere un po' d'acqua e riposa gli occhi. Qui ci penso io." },
+}
+
+ns.FALAS = setmetatable(F[(GetLocale and GetLocale()) or "enUS"] or F.enUS, { __index = F.enUS })
+if FOCO_I18N_TEST then ns.FALAS_TODAS = F end

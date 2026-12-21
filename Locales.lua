@@ -1229,6 +1229,17 @@ somar("itIT", {
   CMD_PLANS   = "plans",
 })
 
+somar("ptBR", { CFG_SIZE = "Tamanho da goblin", SIZE_1 = "Média", SIZE_2 = "Grande", SIZE_3 = "Gigante", CFG_SIDE = "Lado da tela", SIDE_L = "Esquerda", SIDE_R = "Direita" })
+somar("enUS", { CFG_SIZE = "Goblin size", SIZE_1 = "Medium", SIZE_2 = "Large", SIZE_3 = "Giant", CFG_SIDE = "Screen side", SIDE_L = "Left", SIDE_R = "Right" })
+somar("deDE", { CFG_SIZE = "Größe der Goblin-Dame", SIZE_1 = "Mittel", SIZE_2 = "Groß", SIZE_3 = "Riesig", CFG_SIDE = "Bildschirmseite", SIDE_L = "Links", SIDE_R = "Rechts" })
+somar("frFR", { CFG_SIZE = "Taille de la gobeline", SIZE_1 = "Moyenne", SIZE_2 = "Grande", SIZE_3 = "Géante", CFG_SIDE = "Côté de l'écran", SIDE_L = "Gauche", SIDE_R = "Droite" })
+somar("esES", { CFG_SIZE = "Tamaño de la goblin", SIZE_1 = "Mediana", SIZE_2 = "Grande", SIZE_3 = "Gigante", CFG_SIDE = "Lado de la pantalla", SIDE_L = "Izquierda", SIDE_R = "Derecha" })
+somar("ruRU", { CFG_SIZE = "Размер гоблинши", SIZE_1 = "Средний", SIZE_2 = "Большой", SIZE_3 = "Огромный", CFG_SIDE = "Сторона экрана", SIDE_L = "Слева", SIDE_R = "Справа" })
+somar("zhCN", { CFG_SIZE = "地精大小", SIZE_1 = "中", SIZE_2 = "大", SIZE_3 = "巨大", CFG_SIDE = "屏幕位置", SIDE_L = "左侧", SIDE_R = "右侧" })
+somar("zhTW", { CFG_SIZE = "哥布林大小", SIZE_1 = "中", SIZE_2 = "大", SIZE_3 = "巨大", CFG_SIDE = "螢幕位置", SIDE_L = "左側", SIDE_R = "右側" })
+somar("koKR", { CFG_SIZE = "고블린 크기", SIZE_1 = "보통", SIZE_2 = "크게", SIZE_3 = "아주 크게", CFG_SIDE = "화면 위치", SIDE_L = "왼쪽", SIDE_R = "오른쪽" })
+somar("itIT", { CFG_SIZE = "Dimensione della goblin", SIZE_1 = "Media", SIZE_2 = "Grande", SIZE_3 = "Gigante", CFG_SIDE = "Lato dello schermo", SIDE_L = "Sinistra", SIDE_R = "Destra" })
+
 local base = LOCALES.enUS
 -- Última rede de segurança: uma chave inexistente devolve o próprio nome, nunca nil
 setmetatable(base, { __index = function(_, k) return tostring(k) end })

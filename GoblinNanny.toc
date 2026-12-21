@@ -20,4 +20,5 @@
 ## SavedVariablesPerCharacter: GoblinNannyCharDB
 
 Locales.lua
+Falas.lua
 GoblinNanny.lua
