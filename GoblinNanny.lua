@@ -110,9 +110,10 @@ local function tocarAlarme()
 end
 
 ---------------------------------------------------------------------------
--- A babá: sobe da borda de baixo e fala num balão ao lado da cabeça
+-- A babá: surge na tela e fala num balão ao lado da cabeça
 ---------------------------------------------------------------------------
 local baba = { fila = {}, ultima = {}, combate = false }
+if FOCO_I18N_TEST then ns.baba = baba end
 do
   local MIDIA = "Interface\\AddOns\\GoblinNanny\\media\\"
   -- largura / altura de cada desenho (as texturas são quadradas)
@@ -121,7 +122,7 @@ do
     bolsa = 0.6833, quest = 0.6671, pausa = 0.6611,
   }
   local TAMANHOS = { 0.62, 0.76, 0.90 } -- da altura da tela
-  local PEQUENA = 0.40
+  local PEQUENA, TUTORIAL = 0.28, 0.62
 
   local f = CreateFrame("Frame", "GoblinNannyBaba", UIParent)
   f:SetAllPoints(UIParent)
@@ -145,6 +146,8 @@ do
   raboBorda:SetAllPoints(rabo)
   local fala = texto(cima, 20, { 0.16, 0.10, 0.06 })
   local dica = texto(cima, 13, { 1, 0.88, 0.85 })
+  local bProx = botao(cima, 110, 28, L.BTN_NEXT, "primario", function() if baba.aoAvancar then baba.aoAvancar() end end)
+  local bPular = botao(cima, 90, 28, L.BTN_SKIP, "secundario", function() if baba.aoPular then baba.aoPular() end end)
   local barra = cima:CreateTexture(nil, "ARTWORK")
   barra:SetColorTexture(0.78, 0.39, 0.12, 1)
 
@@ -179,10 +182,21 @@ do
     local k = H / 768
     local dir = db.lado == "R"
     local a = POSES[it.pose]
-    local h = H * (it.grande and (TAMANHOS[db.tamanho] or 0.90) or PEQUENA)
+    local h = H * (it.tut and TUTORIAL or it.grande and (TAMANHOS[db.tamanho] or 0.90) or PEQUENA)
     local w = h * a
-    local cx = math.max(w / 2 + 8, W * (it.grande and 0.28 or 0.32))
+    local larg = (it.pull and 400 or it.tut and 330 or it.grande and 350 or 290) * k
+    local vao = (it.grande and 30 or 24) * k -- espaço entre ela e o balão
+    local cx
+    if it.tut then
+      dir = false
+      cx = w / 2 + 12 * k
+    elseif it.grande then
+      cx = math.max(w / 2 + 8, W * 0.28)
+    else
+      cx = (W - w - vao - larg) / 2 + w / 2 -- ela e o balão juntos, no centro
+    end
     if dir then cx = W - cx end
+    baba.base = it.grande and -h * 0.03 or H * 0.60 -- as pequenas ficam na altura dos avisos do jogo
     baba.cx, baba.h = cx, h
     goblin:SetTexture(MIDIA .. it.pose)
     goblin:SetTexCoord(dir and 1 or 0, dir and 0 or 1, 0, 1)
@@ -202,9 +216,8 @@ do
       raboBorda:SetVertexColor(0.30, 0.19, 0.10)
       fala:SetTextColor(0.16, 0.10, 0.06)
     end
-    local larg = (pull and 400 or it.grande and 350 or 270) * k
     local margem = (it.grande and 22 or 16) * k
-    fala:SetFont(FONTE, (pull and 34 or it.grande and 22 or 16) * k, "")
+    fala:SetFont(FONTE, (pull and 34 or it.tut and 17 or it.grande and 22 or 17) * k, "")
     fala:SetSpacing(3 * k)
     fala:ClearAllPoints()
     fala:SetPoint("TOPLEFT", margem, -margem)
@@ -222,10 +235,21 @@ do
     else
       dica:Hide()
     end
+    bProx:SetShown(it.tut and true or false)
+    bPular:SetShown(it.tut and not it.fim or false)
+    if it.tut then
+      bProx.txt:SetText(it.fim and L.BTN_DONE or string.format("%s (%d/%d)", L.BTN_NEXT, it.passo, it.passos))
+      bProx:SetWidth(math.max(110, math.ceil(bProx.txt:GetStringWidth() or 0) + 24))
+      bPular:SetWidth(math.max(70, math.ceil(bPular.txt:GetStringWidth() or 0) + 24))
+      bProx:ClearAllPoints(); bProx:SetPoint("BOTTOMRIGHT", balao, "BOTTOMRIGHT", -14, 14)
+      bPular:ClearAllPoints(); bPular:SetPoint("BOTTOMLEFT", balao, "BOTTOMLEFT", 14, 14)
+      alt = alt + 34
+    end
     alt = math.max(alt, 70 * k)
     balao:SetSize(larg, alt)
-    local y = math.max(20 * k, math.min(h * 0.70, H - alt - 12 * k))
-    local x = w / 2 + 30 * k
+    local y = it.grande and h * 0.70 or baba.base + h * 0.42
+    y = math.max(20 * k, math.min(y, H - alt - 12 * k))
+    local x = w / 2 + vao
     balao:ClearAllPoints()
     if dir then
       balao:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", cx - x, y)
@@ -259,8 +283,8 @@ do
     f:SetFrameStrata(it.pull and "FULLSCREEN_DIALOG" or "HIGH")
     montar(it)
     balao:EnableMouse(it.dur and true or false)
-    balao:SetAlpha(0)
-    posicionar(-baba.h)
+    f:SetAlpha(0)
+    posicionar(baba.base)
     f:Show()
   end
 
@@ -280,21 +304,17 @@ do
   f:SetScript("OnUpdate", function(_, passou)
     local it = baba.atual
     if not it then return end
+    if baba.realce and baba.realce:IsShown() then baba.realce:SetAlpha(0.82 + 0.18 * math.sin(GetTime() * 5)) end
     if baba.saindo then
       baba.saindo = baba.saindo + passou
-      local p = math.min(1, baba.saindo / 0.22)
-      balao:SetAlpha(1 - p)
-      posicionar(-baba.h * p * p)
+      local p = math.min(1, baba.saindo / (it.pull and 0.15 or 0.35))
+      f:SetAlpha(1 - p)
       if p >= 1 then proximo() end
       return
     end
     baba.t = baba.t + passou
-    local sobe = it.pull and 0.15 or 0.40
-    local p = math.min(1, baba.t / sobe)
-    local y = -baba.h * ((1 - p) ^ 3) - baba.h * 0.03
-    if it.pull and p >= 1 then y = y + math.sin(baba.t * 45) * baba.h * 0.006 end
-    posicionar(y)
-    balao:SetAlpha(math.max(0, math.min(1, (baba.t - sobe * 0.7) / 0.15)))
+    f:SetAlpha(math.min(1, baba.t / (it.pull and 0.12 or 0.35)))
+    if it.pull then posicionar(baba.base + math.sin(baba.t * 45) * baba.h * 0.006) end
     if it.dur then
       barra:SetWidth(math.max(1, baba.barraL * (1 - baba.t / it.dur)))
       if baba.t >= it.dur then baba.sair() end
@@ -333,6 +353,19 @@ do
   -- Pergunta os objetivos ao entrar; fica até o editor fechar
   function baba.login()
     comecar({ fala = sortear("LOGIN", {}), pose = "entrada", grande = true, login = true })
+  end
+
+  -- Um passo do tutorial; entre passos ela só troca a fala, sem piscar
+  function baba.passo(fala, passo, passos)
+    local it = { fala = fala, pose = "entrada", grande = true, tut = true, passo = passo, passos = passos, fim = passo == passos }
+    if baba.atual and baba.atual.tut and not baba.saindo then
+      baba.atual = it
+      montar(it)
+      posicionar(baba.base)
+    else
+      baba.fila = {}
+      comecar(it)
+    end
   end
 
   function baba.limpar()
@@ -422,7 +455,7 @@ pIcone:SetPoint("TOPLEFT", 12, -11)
 local pRotulo = texto(painel, 10, COR.ouro)
 pRotulo:SetPoint("LEFT", pIcone, "RIGHT", 7, 0)
 local pContagem = texto(painel, 10, COR.suave)
-pContagem:SetPoint("TOPRIGHT", -72, -13)
+pContagem:SetPoint("TOPRIGHT", -92, -13)
 pContagem:SetJustifyH("RIGHT")
 
 local pVazio = texto(painel, 13, COR.corpo)
@@ -467,6 +500,11 @@ bMinV:SetSize(2, 8)
 bMinV:SetPoint("CENTER")
 icone(botaoTopo(-30, L.CFG_TITLE, function() janelas.abrirConfig() end), "Interface\\Icons\\INV_Misc_Gear_01", 14):SetPoint("CENTER")
 icone(botaoTopo(-50, L.PLANS_TITLE, function() janelas.abrirPlanos() end), "Interface\\Icons\\INV_Misc_Note_01", 14):SetPoint("CENTER")
+do
+  local q = texto(botaoTopo(-70, L.TUT_TITLE, function() janelas.tutorial() end), 12, COR.ouro)
+  q:SetPoint("CENTER")
+  q:SetText("?")
+end
 
 local linhas = {}
 for i = 1, MAX_ITENS do
@@ -643,7 +681,12 @@ editor:Hide()
 tinsert(UISpecialFrames, "GoblinNannyEditor")
 editor:SetScript("OnHide", function(self)
   if self:IsShown() then return end -- só a UI escondida (Alt+Z)
-  if baba.atual and baba.atual.login then baba.sair() end
+  if baba.atual and baba.atual.login then
+    baba.sair()
+    if not db.tutorialVisto then
+      C_Timer.After(1, function() if not baba.emTutorial() then janelas.tutorial() end end)
+    end
+  end
   if db then atualizarPainel(); painel:Show() end
 end)
 
@@ -791,6 +834,15 @@ do
     l.marca:SetShown(l.ok)
     l.quadro:SetBackdropBorderColor(unpack(l.ok and BORDA_VERDE or BORDA_OURO))
     l.campo:SetTextColor(unpack(l.ok and COR.riscado or COR.branco))
+    local tx = strtrim(l.campo:GetText() or "")
+    if l.exemplo then l.exemplo:SetShown(tx == "" and not l.campo:HasFocus()) end
+    -- o botão diz se a meta já está na lista de hoje
+    local naLista = false
+    for _, it in ipairs(db and db.itens or {}) do if tx ~= "" and it.t == tx then naLista = true end end
+    if l.hoje then
+      l.hoje.txt:SetText(naLista and L.BTN_ADDED or L.BTN_TODAY)
+      l.hoje.txt:SetTextColor(unpack(naLista and COR.verde or tx == "" and COR.suave or COR.ouro))
+    end
   end
   local function salvar()
     local lista = {}
@@ -827,8 +879,14 @@ do
     c:SetTextInsets(10, 10, 0, 0)
     c:SetAutoFocus(false)
     c:SetMaxLetters(100)
-    c:SetScript("OnEditFocusGained", function(s) s:SetBackdropBorderColor(unpack(BORDA_OURO)) end)
-    c:SetScript("OnEditFocusLost", function(s) s:SetBackdropBorderColor(unpack(BORDA_SUAVE)); salvar() end)
+    if i == 1 then
+      l.exemplo = texto(c, 13, { 0.45, 0.43, 0.40 })
+      l.exemplo:SetPoint("LEFT", 10, 0)
+      l.exemplo:SetText(L.PLANS_EXAMPLE)
+    end
+    c:SetScript("OnTextChanged", function() pintar(l) end)
+    c:SetScript("OnEditFocusGained", function(s) s:SetBackdropBorderColor(unpack(BORDA_OURO)); pintar(l) end)
+    c:SetScript("OnEditFocusLost", function(s) s:SetBackdropBorderColor(unpack(BORDA_SUAVE)); salvar(); pintar(l) end)
     c:SetScript("OnEscapePressed", function() f:Hide() end)
     c:SetScript("OnEnterPressed", function() linhasP[i % MAX_PLANOS + 1].campo:SetFocus() end)
     c:SetScript("OnTabPressed", function() linhasP[i % MAX_PLANOS + 1].campo:SetFocus() end)
@@ -846,7 +904,9 @@ do
       msg(string.format(L.PLANS_ADDED, tx))
       atualizarPainel()
       painel:Show()
+      pintar(l)
     end)
+    l.hoje = hoje
     hoje:SetPoint("TOPLEFT", 412, y)
     linhasP[i] = l
   end
@@ -858,6 +918,7 @@ do
     salvar()
   end)
 
+  janelas.planos, janelas.hoje = f, linhasP[1].hoje
   janelas.abrirPlanos = function()
     if f:IsShown() then f:Hide(); return end
     for i, l in ipairs(linhasP) do
@@ -980,10 +1041,87 @@ do
   local ok = botao(f, 120, 38, L.BTN_CLOSE, "primario", function() f:Hide() end)
   ok:SetPoint("BOTTOMRIGHT", -24, 18)
 
+  janelas.config = f
   janelas.abrirConfig = function()
     if f:IsShown() then f:Hide(); return end
     for _, fn in ipairs(atualizar) do fn() end
     f:Show()
+  end
+end
+
+---------------------------------------------------------------------------
+-- Tutorial: a babá mostra cada parte, com um contorno dourado no que ela está explicando
+---------------------------------------------------------------------------
+do
+  local realce = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+  realce:SetFrameStrata("FULLSCREEN")
+  realce:SetBackdrop({ edgeFile = BRANCO8, edgeSize = 3 })
+  realce:SetBackdropBorderColor(1, 0.82, 0, 1)
+  realce:Hide()
+  baba.realce = realce
+  local passo = 0
+
+  local function fecharJanelas()
+    for _, j in ipairs({ janelas.planos, janelas.config }) do
+      j:Hide()
+      j:ClearAllPoints()
+      j:SetPoint("CENTER", 0, 30)
+    end
+  end
+
+  local function aoLado(j, abrir)
+    if not j:IsShown() then abrir() end
+    j:ClearAllPoints()
+    j:SetClampedToScreen(true)
+    j:SetPoint("RIGHT", UIParent, "RIGHT", -24, 0)
+  end
+
+  local function encerrar()
+    passo = 0
+    db.tutorialVisto = true
+    realce:Hide()
+    fecharJanelas()
+    if baba.atual and baba.atual.tut then baba.sair() end
+  end
+
+  local function mostrar(n)
+    passo = n
+    fecharJanelas()
+    local alvo
+    if n <= 2 then
+      db.minimizado = false
+      atualizarPainel()
+      painel:Show()
+      alvo = painel
+    elseif n == 3 then
+      aoLado(janelas.planos, janelas.abrirPlanos); alvo = janelas.planos
+    elseif n == 4 then
+      aoLado(janelas.planos, janelas.abrirPlanos); alvo = janelas.hoje
+    elseif n == 6 then
+      aoLado(janelas.config, janelas.abrirConfig); alvo = janelas.config
+    end
+    realce:ClearAllPoints()
+    if alvo then
+      realce:SetPoint("TOPLEFT", alvo, "TOPLEFT", -6, 6)
+      realce:SetPoint("BOTTOMRIGHT", alvo, "BOTTOMRIGHT", 6, -6)
+      realce:Show()
+    else
+      realce:Hide()
+    end
+    baba.passo(ns.FALAS.TUT[n], n, #ns.FALAS.TUT)
+  end
+
+  baba.aoAvancar = function()
+    if passo == 0 then return end
+    if passo >= #ns.FALAS.TUT then encerrar() else mostrar(passo + 1) end
+  end
+  baba.aoPular = encerrar
+  baba.emTutorial = function() return passo > 0 end
+  baba.pararTutorial = function() if passo > 0 then encerrar() end end
+  janelas.tutorial = function()
+    if baba.combate then return end
+    editor:Hide()
+    mostrar(1)
   end
 end
 
@@ -1431,12 +1569,12 @@ local ultimoLembreteCidade = -1000
 local function lembretesCidade(nivel)
   local pior = piorDurabilidade()
   if pior and pior < db.reparoPct then
-    baba.avisar("REPARO", "cidade", true, { n = math.floor(pior) }, string.format(L.CITY_REPAIR, math.floor(pior)))
+    baba.avisar("REPARO", "cidade", false, { n = math.floor(pior) }, string.format(L.CITY_REPAIR, math.floor(pior)))
   end
   nivel = nivel or UnitLevel("player")
   local par = nivel - nivel % 2
   if par >= 2 and (cdb.treinou or 0) < par then
-    baba.avisar("TRAINER", "cidade", true, { n = par }, string.format(L.CITY_TRAINER, par))
+    baba.avisar("TRAINER", "cidade", false, { n = par }, string.format(L.CITY_TRAINER, par))
   end
   local l = espacosLivres()
   if l <= db.bolsaMin then
@@ -1811,6 +1949,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
   elseif e == "PLAYER_REGEN_DISABLED" then
     emCombate = true
     baba.combate = true
+    baba.pararTutorial()
     baba.limpar()
     ultimaAcao = GetTime()
     proxSom = 0
@@ -1845,6 +1984,7 @@ end)
 ---------------------------------------------------------------------------
 local function ajuda()
   msg(L.HELP_HEADER)
+  print("  /nanny tutorial  - " .. L.TUT_TITLE)
   print("  /nanny config  - " .. L.CFG_TITLE)
   print("  /nanny " .. L.CMD_PLANS .. "  - " .. L.PLANS_TITLE)
   print(L.HELP_OBJ)
@@ -1908,7 +2048,7 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     -- mostra um aviso de exemplo (1 a 13), pra ver o visual ou tirar print
     local meta = pendentes()[1] and encurtar(pendentes()[1], 40)
     local D = {
-      { "LOGIN", "entrada", true }, { "REPARO", "cidade", true, 62 }, { "TRAINER", "cidade", true, UnitLevel("player") },
+      { "LOGIN", "entrada", true }, { "REPARO", "cidade", false, 62 }, { "TRAINER", "cidade", false, UnitLevel("player") },
       { "CIDADE", "bracos", true, 5 }, { "JANELA", "bracos", true, 2 }, { "LEILAO", "bracos", true, 5 },
       { "PROF", "bracos", true }, { "FILA", "bracos", true, 10 }, { "MUNDO", "bracos", true, 3 },
       { "QUEST", "quest", false }, { "LONGE", "quest", false }, { "BOLSA", "bolsa", false, 2 }, { "PAUSA", "pausa", false, 60 },
@@ -1916,6 +2056,8 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     local d = D[tonumber(resto) or math.random(#D)] or D[1]
     baba.limpar()
     baba.avisar(d[1], d[2], d[3], { n = d[4], g = meta, q = "Panther Mastery", l = "Booty Bay" })
+  elseif cmd == "tutorial" then
+    janelas.tutorial()
   elseif cmd == "planos" then
     janelas.abrirPlanos()
   elseif cmd == "config" then

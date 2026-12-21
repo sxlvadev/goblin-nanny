@@ -1240,6 +1240,97 @@ somar("zhTW", { CFG_QUEST = "遠處待交任務提醒", CFG_SIZE = "哥布林大
 somar("koKR", { CFG_QUEST = "먼 곳 퀘스트 완료 알림", CFG_SIZE = "고블린 크기", SIZE_1 = "보통", SIZE_2 = "크게", SIZE_3 = "아주 크게", CFG_SIDE = "화면 위치", SIDE_L = "왼쪽", SIDE_R = "오른쪽" })
 somar("itIT", { CFG_QUEST = "Ricorda le missioni da consegnare lontano", CFG_SIZE = "Dimensione della goblin", SIZE_1 = "Media", SIZE_2 = "Grande", SIZE_3 = "Gigante", CFG_SIDE = "Lato dello schermo", SIDE_L = "Sinistra", SIDE_R = "Destra" })
 
+somar("ptBR", {
+  BTN_NEXT = "Próximo",
+  BTN_SKIP = "Pular",
+  BTN_DONE = "Entendi",
+  TUT_TITLE = "Tutorial",
+  BTN_ADDED = "Na lista",
+  PLANS_EXAMPLE = "Ex.: comprar a montaria",
+  PLANS_HINT = "1. Escreva metas grandes, que levam dias. Elas ficam guardadas neste personagem.   2. Clique em \"Hoje\" pra pôr uma delas na lista do dia.",
+})
+somar("enUS", {
+  BTN_NEXT = "Next",
+  BTN_SKIP = "Skip",
+  BTN_DONE = "Got it",
+  TUT_TITLE = "Tutorial",
+  BTN_ADDED = "On the list",
+  PLANS_EXAMPLE = "E.g. buy my mount",
+  PLANS_HINT = "1. Write big goals that take days. They stay saved on this character.   2. Click \"Today\" to put one on today's list.",
+})
+somar("deDE", {
+  BTN_NEXT = "Weiter",
+  BTN_SKIP = "Überspringen",
+  BTN_DONE = "Verstanden",
+  TUT_TITLE = "Tutorial",
+  BTN_ADDED = "Auf Liste",
+  PLANS_EXAMPLE = "Z. B. Reittier kaufen",
+  PLANS_HINT = "1. Schreib große Ziele auf, die Tage dauern. Sie bleiben bei diesem Charakter gespeichert.   2. \"Heute\" setzt eins auf die Tagesliste.",
+})
+somar("frFR", {
+  BTN_NEXT = "Suivant",
+  BTN_SKIP = "Passer",
+  BTN_DONE = "Compris",
+  TUT_TITLE = "Tutoriel",
+  BTN_ADDED = "Dans la liste",
+  PLANS_EXAMPLE = "Ex. : acheter ma monture",
+  PLANS_HINT = "1. Écris de grands objectifs qui prennent des jours. Ils restent enregistrés sur ce personnage.   2. Clique sur « Auj. » pour en mettre un dans la liste du jour.",
+})
+somar("esES", {
+  BTN_NEXT = "Siguiente",
+  BTN_SKIP = "Saltar",
+  BTN_DONE = "Entendido",
+  TUT_TITLE = "Tutorial",
+  BTN_ADDED = "En la lista",
+  PLANS_EXAMPLE = "Ej.: comprar la montura",
+  PLANS_HINT = "1. Escribe metas grandes, de varios días. Se guardan en este personaje.   2. Pulsa \"Hoy\" para poner una en la lista del día.",
+})
+somar("ruRU", {
+  BTN_NEXT = "Далее",
+  BTN_SKIP = "Пропустить",
+  BTN_DONE = "Понятно",
+  TUT_TITLE = "Обучение",
+  BTN_ADDED = "В списке",
+  PLANS_EXAMPLE = "Напр.: купить маунта",
+  PLANS_HINT = "1. Записывай большие цели на много дней. Они хранятся у этого персонажа.   2. Кнопка «Сегодня» добавляет цель в список на день.",
+})
+somar("zhCN", {
+  BTN_NEXT = "下一步",
+  BTN_SKIP = "跳过",
+  BTN_DONE = "明白了",
+  TUT_TITLE = "教程",
+  BTN_ADDED = "已在清单",
+  PLANS_EXAMPLE = "例：买坐骑",
+  PLANS_HINT = "1. 写下要花好几天的大目标，会一直保存在这个角色上。   2. 点“今天”把它加进今天的清单。",
+})
+somar("zhTW", {
+  BTN_NEXT = "下一步",
+  BTN_SKIP = "略過",
+  BTN_DONE = "知道了",
+  TUT_TITLE = "教學",
+  BTN_ADDED = "已在清單",
+  PLANS_EXAMPLE = "例：買坐騎",
+  PLANS_HINT = "1. 寫下要花好幾天的大目標，會一直保存在這個角色上。   2. 點「今天」把它加進今天的清單。",
+})
+somar("koKR", {
+  BTN_NEXT = "다음",
+  BTN_SKIP = "건너뛰기",
+  BTN_DONE = "알겠어요",
+  TUT_TITLE = "튜토리얼",
+  BTN_ADDED = "목록에 있음",
+  PLANS_EXAMPLE = "예: 탈것 사기",
+  PLANS_HINT = "1. 며칠 걸리는 큰 목표를 적으세요. 이 캐릭터에 계속 저장됩니다.   2. \"오늘\"을 누르면 오늘 목록에 들어갑니다.",
+})
+somar("itIT", {
+  BTN_NEXT = "Avanti",
+  BTN_SKIP = "Salta",
+  BTN_DONE = "Capito",
+  TUT_TITLE = "Tutorial",
+  BTN_ADDED = "In lista",
+  PLANS_EXAMPLE = "Es.: comprare la cavalcatura",
+  PLANS_HINT = "1. Scrivi obiettivi grandi, che richiedono giorni. Restano salvati su questo personaggio.   2. Clicca \"Oggi\" per metterne uno nella lista del giorno.",
+})
+
 local base = LOCALES.enUS
 -- Última rede de segurança: uma chave inexistente devolve o próprio nome, nunca nil
 setmetatable(base, { __index = function(_, k) return tostring(k) end })
