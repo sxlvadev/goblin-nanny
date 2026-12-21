@@ -1342,6 +1342,17 @@ somar("zhTW", { DEMO_1 = "升到 40 級", DEMO_2 = "交任務", DEMO_3 = "買坐
 somar("koKR", { DEMO_1 = "40레벨 달성", DEMO_2 = "퀘스트 완료하기", DEMO_3 = "탈것 사기", DEMO_RIGHT = "오른쪽 클릭", DEMO_CLICK = "클릭", DEMO_DRAG = "끌기" })
 somar("itIT", { DEMO_1 = "Arrivare al livello 40", DEMO_2 = "Consegnare le missioni", DEMO_3 = "Comprare la cavalcatura", DEMO_RIGHT = "Clic destro", DEMO_CLICK = "Clic", DEMO_DRAG = "Trascina" })
 
+somar("ptBR", { LIST_TITLE = "Lista de hoje", BTN_TEST = "Testar alarme", GRP_COMBAT = "Combate", GRP_NANNY = "A goblin", GRP_IDLE = "Parado sem fazer nada", GRP_FORGET = "Não me deixe esquecer" })
+somar("enUS", { LIST_TITLE = "Today's list", BTN_TEST = "Test the alarm", GRP_COMBAT = "Combat", GRP_NANNY = "The nanny", GRP_IDLE = "Standing around", GRP_FORGET = "Don't let me forget" })
+somar("deDE", { LIST_TITLE = "Liste für heute", BTN_TEST = "Alarm testen", GRP_COMBAT = "Kampf", GRP_NANNY = "Das Kindermädchen", GRP_IDLE = "Herumstehen", GRP_FORGET = "Lass mich nicht vergessen" })
+somar("frFR", { LIST_TITLE = "Liste du jour", BTN_TEST = "Tester l'alarme", GRP_COMBAT = "Combat", GRP_NANNY = "La nounou", GRP_IDLE = "À ne rien faire", GRP_FORGET = "Ne me laisse pas oublier" })
+somar("esES", { LIST_TITLE = "Lista de hoy", BTN_TEST = "Probar la alarma", GRP_COMBAT = "Combate", GRP_NANNY = "La niñera", GRP_IDLE = "Sin hacer nada", GRP_FORGET = "Que no se me olvide" })
+somar("ruRU", { LIST_TITLE = "Список на сегодня", BTN_TEST = "Проверить сигнал", GRP_COMBAT = "Бой", GRP_NANNY = "Няня", GRP_IDLE = "Безделье", GRP_FORGET = "Не дай мне забыть" })
+somar("zhCN", { LIST_TITLE = "今天的清单", BTN_TEST = "测试警报", GRP_COMBAT = "战斗", GRP_NANNY = "保姆", GRP_IDLE = "无所事事", GRP_FORGET = "别让我忘了" })
+somar("zhTW", { LIST_TITLE = "今天的清單", BTN_TEST = "測試警報", GRP_COMBAT = "戰鬥", GRP_NANNY = "保姆", GRP_IDLE = "無所事事", GRP_FORGET = "別讓我忘了" })
+somar("koKR", { LIST_TITLE = "오늘 목록", BTN_TEST = "알람 시험", GRP_COMBAT = "전투", GRP_NANNY = "유모", GRP_IDLE = "멍하니 있을 때", GRP_FORGET = "잊지 않게 해 줘" })
+somar("itIT", { LIST_TITLE = "Lista di oggi", BTN_TEST = "Prova l'allarme", GRP_COMBAT = "Combattimento", GRP_NANNY = "La tata", GRP_IDLE = "Fermo a far niente", GRP_FORGET = "Non farmi dimenticare" })
+
 local base = LOCALES.enUS
 -- Última rede de segurança: uma chave inexistente devolve o próprio nome, nunca nil
 setmetatable(base, { __index = function(_, k) return tostring(k) end })

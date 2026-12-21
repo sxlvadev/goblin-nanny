@@ -8,6 +8,7 @@
 - Quest alerts now tell apart quests you can turn in right here from finished quests whose turn-in is far away, and name the place
 - Unfinished turn-ins are remembered every 30 minutes in a single line, at most 3 times per quest (adjustable)
 - Alerts never cover the screen during combat, except the pull alarm
+- New look: goblin workshop interface (leather, brass and parchment) with settings, plans, list and tutorial in one window
 - New: minimize button on the goal panel
 - New: settings window (gear on the panel or just `/nanny`; `/nanny help` lists the commands)
 - New: Plans, a long-term goal list saved per character (`/nanny plans`), with a button to send a plan to today's list

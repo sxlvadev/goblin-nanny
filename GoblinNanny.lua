@@ -79,11 +79,78 @@ local function icone(pai, caminho, tam)
   return i
 end
 
+-- Tinta e papel (textos em cima do pergaminho)
+local TINTA       = { 0.16, 0.10, 0.06 }
+local TINTA_SUAVE = { 0.40, 0.29, 0.16 }
+local TINTA_FEITO = { 0.44, 0.35, 0.22 }
+local VINHO       = { 0.48, 0.11, 0.07 }
+local PAPEL       = { 0.985, 0.945, 0.84, 1 }
+local BORDA_PAPEL = { 0.56, 0.41, 0.20, 1 }
+local BORDA_TINTA = { 0.35, 0.23, 0.11, 1 }
+local AREIA       = { 0.93, 0.86, 0.70 }
+
 local ESTILOS = {
   primario   = { fundo = { 0.48, 0.11, 0.07, 1 }, borda = { 0.79, 0.64, 0.15, 1 }, cor = COR.ouro,  tam = 14 },
-  secundario = { fundo = { 0.13, 0.14, 0.16, 1 }, borda = { 0.29, 0.24, 0.16, 1 }, cor = COR.texto, tam = 13 },
-  chip       = { fundo = FUNDO_CARTAO,            borda = BORDA_SUAVE,             cor = COR.corpo, tam = 12 },
+  secundario = { fundo = { 0.27, 0.165, 0.10, 1 }, borda = { 0.54, 0.37, 0.13, 1 }, cor = AREIA,     tam = 13 },
+  chip       = { fundo = { 0.27, 0.165, 0.10, 1 }, borda = { 0.54, 0.37, 0.13, 1 }, cor = COR.ouro,  tam = 12 },
+  aba        = { fundo = { 0.27, 0.165, 0.10, 1 }, borda = { 0.54, 0.37, 0.13, 1 }, cor = AREIA,     tam = 20 },
+  latao      = { fundo = { 0.72, 0.51, 0.18, 1 },  borda = { 0.94, 0.81, 0.49, 1 }, cor = TINTA,     tam = 18 },
+  papel      = { fundo = PAPEL,                    borda = BORDA_TINTA,             cor = TINTA,     tam = 16 },
 }
+
+local ARTE = "Interface\\AddOns\\GoblinNanny\\media\\"
+local function arte(pai, nome, w, h, camada, sub)
+  local t = pai:CreateTexture(nil, camada or "ARTWORK", nil, sub or 0)
+  t:SetTexture(ARTE .. nome)
+  t:SetSize(w, h)
+  return t
+end
+
+-- Moldura de latão com couro por dentro e parafusos nos cantos; devolve pintar(r, g, b)
+local function moldura(f, esp, paraf)
+  local sombra = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+  sombra:SetPoint("TOPLEFT", -2, 2)
+  sombra:SetPoint("BOTTOMRIGHT", 2, -2)
+  sombra:SetColorTexture(0.09, 0.05, 0.03, 1)
+  local couro = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  couro:SetTexture(ARTE .. "couro")
+  couro:SetPoint("TOPLEFT", esp, -esp)
+  couro:SetPoint("BOTTOMRIGHT", -esp, esp)
+  local tiras = {}
+  for i, d in ipairs({
+    { "latao_v", "TOPLEFT", "BOTTOMLEFT", { 0, 1, 0, 1 } }, { "latao_v", "TOPRIGHT", "BOTTOMRIGHT", { 1, 0, 0, 1 } },
+    { "latao_h", "TOPLEFT", "TOPRIGHT", { 0, 1, 0, 1 } },   { "latao_h", "BOTTOMLEFT", "BOTTOMRIGHT", { 0, 1, 1, 0 } },
+  }) do
+    local t = f:CreateTexture(nil, "BORDER", nil, i)
+    t:SetTexture(ARTE .. d[1])
+    t:SetTexCoord(unpack(d[4]))
+    t:SetPoint(d[2])
+    t:SetPoint(d[3])
+    if d[1] == "latao_v" then t:SetWidth(esp) else t:SetHeight(esp) end
+    tiras[i] = t
+  end
+  if paraf then
+    for _, c in ipairs({ { "TOPLEFT", 1, -1 }, { "TOPRIGHT", -1, -1 }, { "BOTTOMLEFT", 1, 1 }, { "BOTTOMRIGHT", -1, 1 } }) do
+      local t = arte(f, "parafuso", paraf, paraf, "ARTWORK", 1)
+      t:SetPoint(c[1], c[2] * (esp + 1), c[3] * (esp + 1))
+    end
+  end
+  return function(vr, vg, vb)
+    for _, t in ipairs(tiras) do t:SetVertexColor(vr, vg, vb) end
+  end
+end
+
+-- Folha de pergaminho; o chamador posiciona
+local function pergaminho(f)
+  local borda = f:CreateTexture(nil, "BACKGROUND", nil, -6)
+  local t = f:CreateTexture(nil, "BACKGROUND", nil, -5)
+  t:SetTexture(ARTE .. "pergaminho")
+  borda:SetColorTexture(0.09, 0.05, 0.03, 1)
+  borda:SetPoint("TOPLEFT", t, -2, 2)
+  borda:SetPoint("BOTTOMRIGHT", t, 2, -2)
+  t.borda = borda
+  return t
+end
 
 local function botao(pai, w, h, rotulo, estilo, aoClicar)
   local e = ESTILOS[estilo]
@@ -96,8 +163,9 @@ local function botao(pai, w, h, rotulo, estilo, aoClicar)
   t:SetJustifyV("MIDDLE")
   t:SetText(rotulo)
   b.txt = t
+  b.bordaFixa = false
   b:SetScript("OnEnter", function(s) s:SetBackdropBorderColor(1, 0.82, 0, 1) end)
-  b:SetScript("OnLeave", function(s) s:SetBackdropBorderColor(unpack(e.borda)) end)
+  b:SetScript("OnLeave", function(s) s:SetBackdropBorderColor(unpack(s.bordaFixa or e.borda)) end)
   b:SetScript("OnClick", aoClicar)
   return b
 end
@@ -250,8 +318,11 @@ do
     local y = it.grande and h * 0.70 or baba.base + h * 0.42
     y = math.max(20 * k, math.min(y, H - alt - 12 * k))
     local x = w / 2 + vao
+    if it.tut then y = math.min(h * 0.99, H - alt - 8 * k) end
     balao:ClearAllPoints()
-    if dir then
+    if it.tut then
+      balao:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 12 * k, y)
+    elseif dir then
       balao:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", cx - x, y)
     else
       balao:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", cx + x, y)
@@ -259,7 +330,11 @@ do
     baba.balaoX, baba.balaoY = dir and (cx - x) or (cx + x), y
     rabo:SetSize(38 * k, 32 * k)
     rabo:ClearAllPoints()
-    if dir then
+    if it.tut then -- aponta pra baixo
+      rabo:SetSize(32 * k, 38 * k)
+      rabo:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1); raboBorda:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
+      rabo:SetPoint("TOP", balao, "BOTTOM", 10 * k, 6)
+    elseif dir then
       rabo:SetTexCoord(1, 0, 0, 1); raboBorda:SetTexCoord(1, 0, 0, 1)
       rabo:SetPoint("BOTTOMLEFT", balao, "BOTTOMRIGHT", -6, 14 * k)
     else
@@ -442,25 +517,23 @@ end
 -- Painel do objetivo
 ---------------------------------------------------------------------------
 local painel = CreateFrame("Frame", "GoblinNannyPanel", UIParent, "BackdropTemplate")
-painel:SetSize(280, 80)
-caixa(painel, FUNDO_PAINEL, BORDA_BRONZE)
+painel:SetSize(290, 80)
+local pintarMoldura = moldura(painel, 5, 11)
 painel:SetMovable(true)
 painel:SetClampedToScreen(true)
 painel:EnableMouse(true)
 painel:RegisterForDrag("LeftButton")
 painel:Hide()
 
-local pIcone = icone(painel, ICONE_OBJ, 14)
-pIcone:SetPoint("TOPLEFT", 12, -11)
-local pRotulo = texto(painel, 10, COR.ouro)
-pRotulo:SetPoint("LEFT", pIcone, "RIGHT", 7, 0)
-local pContagem = texto(painel, 10, COR.suave)
-pContagem:SetPoint("TOPRIGHT", -92, -13)
-pContagem:SetJustifyH("RIGHT")
+local pFolha = pergaminho(painel)
+local pRotulo = texto(painel, 14, COR.ouro)
+pRotulo:SetPoint("TOPLEFT", 19, -12)
+pRotulo:SetWidth(182)
+if pRotulo.SetWordWrap then pRotulo:SetWordWrap(false) end
 
-local pVazio = texto(painel, 13, COR.corpo)
-pVazio:SetPoint("TOPLEFT", 12, -33)
-pVazio:SetWidth(256)
+local pVazio = texto(painel, 13, TINTA)
+pVazio:SetPoint("TOPLEFT", 22, -46)
+pVazio:SetWidth(246)
 pVazio:SetText(L.PANEL_EMPTY)
 
 local atualizarPainel -- definida abaixo
@@ -470,8 +543,8 @@ local janelas = {}    -- abrirPlanos, abrirConfig (definidas mais abaixo)
 local function botaoTopo(xOff, dica, aoClicar)
   local b = CreateFrame("Button", nil, painel, "BackdropTemplate")
   b:SetSize(16, 16)
-  b:SetPoint("TOPRIGHT", xOff, -10)
-  caixa(b, FUNDO_CARTAO, BORDA_SUAVE)
+  b:SetPoint("TOPRIGHT", xOff - 9, -11)
+  caixa(b, ESTILOS.chip.fundo, ESTILOS.chip.borda)
   b:SetScript("OnEnter", function(s)
     s:SetBackdropBorderColor(1, 0.82, 0, 1)
     GameTooltip:SetOwner(s, "ANCHOR_TOP")
@@ -479,7 +552,7 @@ local function botaoTopo(xOff, dica, aoClicar)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function(s)
-    s:SetBackdropBorderColor(unpack(BORDA_SUAVE))
+    s:SetBackdropBorderColor(unpack(ESTILOS.chip.borda))
     GameTooltip_Hide()
   end)
   b:SetScript("OnClick", aoClicar)
@@ -509,24 +582,23 @@ end
 local linhas = {}
 for i = 1, MAX_ITENS do
   local b = CreateFrame("Button", nil, painel)
-  b:SetSize(256, 16)
+  b:SetSize(246, 16)
   b:RegisterForClicks("LeftButtonUp")
   b:RegisterForDrag("LeftButton")
   b:SetScript("OnDragStart", function() painel:StartMoving() end)
   b:SetScript("OnDragStop", function() painel:GetScript("OnDragStop")(painel) end)
 
   local q = CreateFrame("Frame", nil, b, "BackdropTemplate")
-  q:SetSize(12, 12)
-  q:SetPoint("TOPLEFT", 0, -2)
-  caixa(q, { 0.04, 0.05, 0.06, 1 }, BORDA_OURO)
-  local marca = q:CreateTexture(nil, "OVERLAY")
-  marca:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-  marca:SetPoint("CENTER", 1, 0)
-  marca:SetSize(18, 18)
+  q:SetSize(14, 14)
+  q:SetPoint("TOPLEFT", 0, -1)
+  caixa(q, PAPEL, BORDA_TINTA)
+  local marca = arte(q, "visto", 19, 19, "OVERLAY")
+  marca:SetVertexColor(0.18, 0.48, 0.20)
+  marca:SetPoint("CENTER", 2, 2)
 
-  local t = texto(b, 13, COR.branco)
-  t:SetPoint("TOPLEFT", 20, 0)
-  t:SetWidth(236)
+  local t = texto(b, 13, TINTA)
+  t:SetPoint("TOPLEFT", 23, 0)
+  t:SetWidth(223)
   t:SetSpacing(2)
 
   b.quadro, b.marca, b.txt = q, marca, t
@@ -552,63 +624,40 @@ for i = 1, MAX_ITENS do
   linhas[i] = b
 end
 
-local pLinha = painel:CreateTexture(nil, "ARTWORK")
-pLinha:SetColorTexture(0.17, 0.16, 0.15, 1)
-pLinha:SetHeight(1)
-local pTempo = texto(painel, 11, COR.suave)
-pTempo:SetPoint("TOPLEFT", pLinha, "BOTTOMLEFT", 0, -7)
-local pDica = texto(painel, 11, COR.ouro)
-pDica:SetPoint("TOPRIGHT", pLinha, "BOTTOMRIGHT", 0, -7)
-pDica:SetJustifyH("RIGHT")
-pDica:SetPoint("LEFT", pTempo, "RIGHT", 8, 0)
-if pDica.SetWordWrap then pDica:SetWordWrap(false) end
+-- Rodapé: feitos, barra e tempo de sessão
+local pFeitos = texto(painel, 11, AREIA)
+pFeitos:SetPoint("BOTTOMLEFT", 20, 11)
+local pTempo = texto(painel, 11, AREIA)
+pTempo:SetPoint("BOTTOMRIGHT", -20, 11)
+pTempo:SetJustifyH("RIGHT")
+local pBarra = CreateFrame("Frame", nil, painel, "BackdropTemplate")
+pBarra:SetHeight(9)
+pBarra:SetPoint("LEFT", pFeitos, "RIGHT", 9, 0)
+pBarra:SetPoint("RIGHT", pTempo, "LEFT", -9, 0)
+caixa(pBarra, { 0.09, 0.05, 0.03, 1 }, { 0.54, 0.37, 0.13, 1 })
+local pCheio = pBarra:CreateTexture(nil, "ARTWORK")
+pCheio:SetPoint("TOPLEFT", 1, -1)
+pCheio:SetPoint("BOTTOMLEFT", 1, 1)
 
 atualizarPainel = function()
   local seg = time() - (db.sessaoInicio or time())
   pTempo:SetText(string.format(L.PANEL_SESSION, math.floor(seg / 3600), math.floor(seg % 3600 / 60)))
   local itens = db.itens or {}
-  bMinV:SetShown(db.minimizado and true or false)
+  local vazio, mini = #itens == 0, db.minimizado and true or false
+  bMinV:SetShown(mini)
 
-  if #itens == 0 then
-    painel:SetBackdropBorderColor(unpack(BORDA_BRONZE))
-    pIcone:SetDesaturated(true)
-    pRotulo:SetText(L.PANEL_NO_GOAL)
-    pRotulo:SetTextColor(unpack(COR.suave))
-    pContagem:Hide()
-    for _, b in ipairs(linhas) do b:Hide() end
-    pLinha:Hide(); pTempo:Hide(); pDica:Hide()
-    if db.minimizado then
-      pVazio:Hide()
-      painel:SetHeight(36)
-    else
-      pVazio:Show()
-      painel:SetHeight(33 + pVazio:GetStringHeight() + 12)
-    end
-    return
-  end
-
-  pVazio:Hide()
-  pIcone:SetDesaturated(false)
-  local feitos = 0
-  local y = -33
+  local feitos, y = 0, -46
   for i, b in ipairs(linhas) do
     local it = itens[i]
-    if it then
+    if it and it.ok then feitos = feitos + 1 end
+    if it and not mini then
       b.txt:SetText(it.t)
-      if it.ok then
-        feitos = feitos + 1
-        b.txt:SetTextColor(unpack(COR.riscado))
-        b.marca:Show()
-        b.quadro:SetBackdropBorderColor(unpack(BORDA_VERDE))
-      else
-        b.txt:SetTextColor(unpack(COR.branco))
-        b.marca:Hide()
-        b.quadro:SetBackdropBorderColor(unpack(BORDA_OURO))
-      end
+      b.txt:SetTextColor(unpack(it.ok and TINTA_FEITO or TINTA))
+      b.marca:SetShown(it.ok and true or false)
       local h = math.max(16, b.txt:GetStringHeight())
       b:SetHeight(h)
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", 12, y)
+      b:SetPoint("TOPLEFT", 22, y)
       y = y - h - 7
       b:Show()
     else
@@ -616,34 +665,37 @@ atualizarPainel = function()
     end
   end
 
-  local tudo = feitos == #itens
+  local tudo = not vazio and feitos == #itens
+  if tudo then pintarMoldura(0.55, 1.0, 0.55) else pintarMoldura(1, 1, 1) end
+  pRotulo:SetTextColor(unpack(tudo and COR.verde or COR.ouro))
+  local titulo = L.LIST_TITLE
   if tudo then
-    painel:SetBackdropBorderColor(unpack(BORDA_VERDE))
-    pRotulo:SetText(L.PANEL_ALL_DONE)
-    pRotulo:SetTextColor(unpack(COR.verde))
-    pDica:SetText(L.PANEL_NEXT_HINT)
-    pDica:Show()
+    titulo = L.PANEL_ALL_DONE
+  elseif mini and not vazio then
+    titulo = feitos .. "/" .. #itens .. "  " .. (pendentes()[1] or "") -- minimizado: só o próximo
+  end
+  pRotulo:SetText(titulo)
+
+  pVazio:SetShown(vazio and not mini)
+  if vazio then y = -46 - pVazio:GetStringHeight() - 7 end
+  local rodape = not vazio and not mini
+  for _, o in ipairs({ pFeitos, pTempo, pBarra }) do o:SetShown(rodape) end
+  pFolha:SetShown(not mini)
+  pFolha.borda:SetShown(not mini)
+  if mini then painel:SetHeight(39); return end
+
+  pFolha:ClearAllPoints()
+  pFolha:SetPoint("TOPLEFT", 12, -36)
+  pFolha:SetPoint("TOPRIGHT", -12, -36)
+  pFolha:SetHeight(-y - 36 + 4)
+  if rodape then
+    pFeitos:SetText(feitos .. "/" .. #itens)
+    pCheio:SetWidth(math.max(1, (pBarra:GetWidth() - 2) * feitos / #itens))
+    pCheio:SetColorTexture(unpack(tudo and { 0.36, 0.75, 0.36, 1 } or { 0.89, 0.63, 0.18, 1 }))
+    painel:SetHeight(-y + 4 + 30)
   else
-    painel:SetBackdropBorderColor(unpack(BORDA_BRONZE))
-    pRotulo:SetText(#itens == 1 and L.PANEL_GOAL or L.PANEL_GOALS)
-    pRotulo:SetTextColor(unpack(COR.ouro))
-    pDica:Hide()
+    painel:SetHeight(-y + 4 + 13)
   end
-  pContagem:SetText(feitos .. "/" .. #itens)
-  pContagem:SetShown(#itens > 1 or db.minimizado)
-
-  if db.minimizado then
-    for _, b in ipairs(linhas) do b:Hide() end
-    pLinha:Hide(); pTempo:Hide(); pDica:Hide()
-    painel:SetHeight(36)
-    return
-  end
-
-  pLinha:ClearAllPoints()
-  pLinha:SetPoint("TOPLEFT", painel, "TOPLEFT", 12, y - 2)
-  pLinha:SetPoint("RIGHT", painel, "RIGHT", -12, 0)
-  pLinha:Show(); pTempo:Show()
-  painel:SetHeight(-y + 2 + 1 + 7 + 12 + 11)
 end
 
 painel:SetScript("OnDragStart", painel.StartMoving)
@@ -675,7 +727,14 @@ local editor = CreateFrame("Frame", "GoblinNannyEditor", UIParent, "BackdropTemp
 editor:SetSize(480, 340)
 editor:SetPoint("CENTER", 0, 120)
 editor:SetFrameStrata("DIALOG")
-caixa(editor, FUNDO_JANELA, BORDA_OURO)
+moldura(editor, 6, 14)
+do
+  local folha = pergaminho(editor)
+  folha:SetPoint("TOPLEFT", 14, -46)
+  folha:SetPoint("BOTTOMRIGHT", -14, 66)
+  local caneca = arte(editor, "caneca", 84, 100, "OVERLAY")
+  caneca:SetPoint("BOTTOMRIGHT", editor, "TOPRIGHT", -34, -12)
+end
 editor:EnableMouse(true)
 editor:Hide()
 tinsert(UISpecialFrames, "GoblinNannyEditor")
@@ -691,11 +750,11 @@ editor:SetScript("OnHide", function(self)
 end)
 
 local eTitulo = texto(editor, 18, COR.ouro)
-eTitulo:SetPoint("TOP", 0, -20)
+eTitulo:SetPoint("TOP", 0, -18)
 eTitulo:SetJustifyH("CENTER")
 eTitulo:SetText(L.EDITOR_TITLE)
 
-local eRotulo = texto(editor, 11, COR.suave)
+local eRotulo = texto(editor, 11, TINTA_SUAVE)
 eRotulo:SetPoint("TOPLEFT", 24, -54)
 eRotulo:SetText(L.EDITOR_HINT)
 
@@ -703,21 +762,21 @@ local campos = {}
 local salvarObjetivo, fecharEditor -- definidas abaixo
 
 for i = 1, MAX_ITENS do
-  local n = texto(editor, 13, COR.ouro)
+  local n = texto(editor, 13, VINHO)
   n:SetPoint("TOPLEFT", 26, -80 - (i - 1) * 40)
   n:SetText(i .. ".")
 
   local c = CreateFrame("EditBox", nil, editor, "BackdropTemplate")
   c:SetSize(408, 34)
   c:SetPoint("TOPLEFT", 48, -70 - (i - 1) * 40)
-  caixa(c, { 0.04, 0.05, 0.06, 1 }, i == 1 and BORDA_OURO or BORDA_SUAVE)
+  caixa(c, PAPEL, BORDA_PAPEL)
   c:SetFont(FONTE, 14, "")
-  c:SetTextColor(1, 1, 1)
+  c:SetTextColor(unpack(TINTA))
   c:SetTextInsets(12, 12, 0, 0)
   c:SetAutoFocus(false)
   c:SetMaxLetters(100)
-  c:SetScript("OnEditFocusGained", function(s) s:SetBackdropBorderColor(unpack(BORDA_OURO)) end)
-  c:SetScript("OnEditFocusLost", function(s) s:SetBackdropBorderColor(unpack(BORDA_SUAVE)) end)
+  c:SetScript("OnEditFocusGained", function(s) s:SetBackdropBorderColor(unpack(VINHO)) end)
+  c:SetScript("OnEditFocusLost", function(s) s:SetBackdropBorderColor(unpack(BORDA_PAPEL)) end)
   c:SetScript("OnEnterPressed", function()
     if i < MAX_ITENS and strtrim(c:GetText() or "") ~= "" then campos[i + 1]:SetFocus() else salvarObjetivo() end
   end)
@@ -804,44 +863,156 @@ painel:SetScript("OnMouseUp", function(_, botaoMouse)
 end)
 
 ---------------------------------------------------------------------------
--- Planos de longo prazo (salvos por personagem)
+-- Janela da babá: menu à esquerda, páginas de configurações e planos à direita.
+-- Medidas iguais às do desenho; a escala ajusta pro tamanho da tela do jogo.
 ---------------------------------------------------------------------------
+local janela = CreateFrame("Frame", "GoblinNannyWindow", UIParent)
+janelas.ESCALA = 0.77
+local paginas = {}
 do
-  local MAX_PLANOS = 8
-  local f = CreateFrame("Frame", "GoblinNannyPlans", UIParent, "BackdropTemplate")
-  f:SetSize(520, 96 + MAX_PLANOS * 38 + 58)
-  f:SetPoint("CENTER", 0, 40)
+  local f = janela
+  f:SetSize(1100, 724)
+  f:SetScale(janelas.ESCALA)
+  f:SetPoint("CENTER", 0, -40)
   f:SetFrameStrata("DIALOG")
-  caixa(f, FUNDO_JANELA, BORDA_OURO)
   f:EnableMouse(true)
   f:SetMovable(true)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
   f:Hide()
-  tinsert(UISpecialFrames, "GoblinNannyPlans")
+  tinsert(UISpecialFrames, "GoblinNannyWindow")
 
-  local t = texto(f, 18, COR.ouro)
-  t:SetPoint("TOP", 0, -20)
-  t:SetText(L.PLANS_TITLE)
-  local d = texto(f, 11, COR.suave)
-  d:SetPoint("TOPLEFT", 24, -50)
-  d:SetWidth(472)
+  -- engrenagens atrás da moldura
+  local fundo = CreateFrame("Frame", nil, f)
+  fundo:SetAllPoints()
+  fundo:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1))
+  for _, e in ipairs({ { "eng1", 170, 935, 3 }, { "eng2", 112, 1048, -14 }, { "eng2", 92, 1064, -702 }, { "eng1", 72, 968, -704 } }) do
+    arte(fundo, e[1], e[2], e[2], "BACKGROUND"):SetPoint("CENTER", f, "TOPLEFT", e[3], e[4])
+  end
+  moldura(f, 7, 20)
+  local folha = pergaminho(f)
+  folha:SetPoint("TOPLEFT", 290, -70)
+  folha:SetPoint("BOTTOMRIGHT", -22, 22)
+
+  local titulo = texto(f, 31, COR.ouro)
+  titulo:SetPoint("TOPLEFT", 298, -24)
+  local x = botao(f, 40, 40, "", "primario", function() f:Hide() end)
+  x:SetPoint("TOPRIGHT", -24, -18)
+  local xt = texto(x, 26, COR.ouro)
+  xt:SetPoint("CENTER", 0, 1)
+  xt:SetText("x")
+
+  -- a babá fica na frente da moldura; o menu, na frente dela
+  local frente = CreateFrame("Frame", nil, f)
+  frente:SetAllPoints()
+  frente:SetFrameLevel((f:GetFrameLevel() or 1) + 6)
+  local boneca = arte(frente, "regulando", 278, 424)
+  boneca:SetPoint("TOPLEFT", 10, 92)
+  local enfeite = arte(frente, "almotolia", 120, 108)
+  local menu = CreateFrame("Frame", nil, f)
+  menu:SetFrameLevel((f:GetFrameLevel() or 1) + 8)
+  menu:SetPoint("TOPLEFT", 8, -278)
+  menu:SetSize(274, 416)
+  local tapa = menu:CreateTexture(nil, "BACKGROUND")
+  tapa:SetTexture(ARTE .. "couro")
+  tapa:SetAllPoints()
+  tapa:SetTexCoord(1 / 1086, 275 / 1086, 271 / 710, 687 / 710)
+
+  local abas = {}
+  local function aba(i, rotulo, aoClicar)
+    local b = botao(menu, 222, 54, rotulo, "aba", aoClicar)
+    b:SetPoint("TOPLEFT", 28, -20 - (i - 1) * 66)
+    b.txt:SetWidth(210)
+    if b.txt.SetWordWrap then b.txt:SetWordWrap(false) end
+    abas[i] = b
+  end
+  aba(1, L.CFG_TITLE, function() janelas.mostrar("config") end)
+  aba(2, L.PLANS_TITLE, function() janelas.mostrar("planos") end)
+  aba(3, L.LIST_TITLE, function() f:Hide(); janelas.abrirLista() end)
+  aba(4, L.TUT_TITLE, function() f:Hide(); janelas.tutorial() end)
+  local bTeste = botao(menu, 222, 48, L.BTN_TEST, "latao", function() janelas.testar() end)
+  bTeste:SetPoint("BOTTOMLEFT", 28, 14)
+
+  for _, n in ipairs({ "config", "planos" }) do
+    local pg = CreateFrame("Frame", n == "config" and "GoblinNannyConfig" or "GoblinNannyPlans", f)
+    pg:SetPoint("TOPLEFT", folha)
+    pg:SetPoint("BOTTOMRIGHT", folha)
+    pg:SetFrameLevel((f:GetFrameLevel() or 1) + 2)
+    pg:Hide()
+    paginas[n] = pg
+  end
+
+  local PAGINA = {
+    config = { L.CFG_TITLE, 1, "regulando", { "almotolia", 120, 108, "BOTTOMLEFT", "TOPLEFT", 720, -5 } },
+    planos = { L.PLANS_TITLE, 2, "anotando", { "moedas", 128, 100, "BOTTOMRIGHT", "BOTTOMRIGHT", -34, 26 } },
+  }
+  function janelas.mostrar(n)
+    for k, pg in pairs(paginas) do if k ~= n then pg:Hide() end end
+    local d = PAGINA[n]
+    titulo:SetText(d[1])
+    for i, b in ipairs(abas) do
+      local ativa = i == d[2]
+      b.bordaFixa = ativa and { 0.94, 0.81, 0.49, 1 } or false
+      b:SetBackdropColor(unpack(ativa and ESTILOS.primario.fundo or ESTILOS.aba.fundo))
+      b:SetBackdropBorderColor(unpack(b.bordaFixa or ESTILOS.aba.borda))
+      b.txt:SetTextColor(unpack(ativa and COR.ouro or AREIA))
+    end
+    boneca:SetTexture(ARTE .. d[3])
+    local e = d[4]
+    enfeite:SetTexture(ARTE .. e[1])
+    enfeite:SetSize(e[2], e[3])
+    enfeite:ClearAllPoints()
+    enfeite:SetPoint(e[4], f, e[5], e[6], e[7])
+    f:Show()
+    if paginas[n].preparar then paginas[n].preparar() end
+    paginas[n]:Show()
+  end
+  function janelas.alternar(n)
+    if f:IsShown() and paginas[n]:IsShown() then f:Hide() else janelas.mostrar(n) end
+  end
+  function janelas.centralizar()
+    f:SetScale(janelas.ESCALA)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, -40)
+  end
+  f:SetScript("OnHide", function(self)
+    if self:IsShown() then return end -- só a UI escondida (Alt+Z)
+    for _, pg in pairs(paginas) do pg:Hide() end
+  end)
+end
+janelas.abrirConfig = function() janelas.alternar("config") end
+janelas.abrirPlanos = function() janelas.alternar("planos") end
+janelas.abrirLista = function() abrirEditor() end
+
+---------------------------------------------------------------------------
+-- Página: planos de longo prazo (salvos por personagem)
+---------------------------------------------------------------------------
+do
+  local MAX_PLANOS = 8
+  local f = paginas.planos
+  local d = texto(f, 17, TINTA)
+  d:SetPoint("TOPLEFT", 28, -22)
+  d:SetWidth(732)
+  d:SetSpacing(3)
   d:SetText(L.PLANS_HINT)
 
   local linhasP = {}
   local function pintar(l)
-    l.marca:SetShown(l.ok)
-    l.quadro:SetBackdropBorderColor(unpack(l.ok and BORDA_VERDE or BORDA_OURO))
-    l.campo:SetTextColor(unpack(l.ok and COR.riscado or COR.branco))
+    l.marca:SetShown(l.ok and true or false)
+    l.campo:SetTextColor(unpack(l.ok and TINTA_FEITO or TINTA))
     local tx = strtrim(l.campo:GetText() or "")
     if l.exemplo then l.exemplo:SetShown(tx == "" and not l.campo:HasFocus()) end
-    -- o botão diz se a meta já está na lista de hoje
+    -- o botão só aparece com texto, e diz se a meta já está na lista de hoje
     local naLista = false
     for _, it in ipairs(db and db.itens or {}) do if tx ~= "" and it.t == tx then naLista = true end end
     if l.hoje then
-      l.hoje.txt:SetText(naLista and L.BTN_ADDED or L.BTN_TODAY)
-      l.hoje.txt:SetTextColor(unpack(naLista and COR.verde or tx == "" and COR.suave or COR.ouro))
+      l.hoje:SetShown(tx ~= "")
+      l.hoje.txt:SetText(naLista and L.BTN_ADDED or "+ " .. L.BTN_TODAY)
+      l.hoje.txt:SetTextColor(unpack(naLista and { 0.13, 0.38, 0.16 } or COR.ouro))
+      l.hoje:SetBackdropColor(unpack(naLista and { 0, 0, 0, 0 } or ESTILOS.primario.fundo))
+      l.hoje.bordaFixa = naLista and { 0, 0, 0, 0 } or false
+      l.hoje:SetBackdropBorderColor(unpack(l.hoje.bordaFixa or ESTILOS.primario.borda))
     end
   end
   local function salvar()
@@ -855,15 +1026,14 @@ do
 
   for i = 1, MAX_PLANOS do
     local l = { ok = false }
-    local y = -84 - (i - 1) * 38
+    local y = -88 - (i - 1) * 59
     l.quadro = CreateFrame("Button", nil, f, "BackdropTemplate")
-    l.quadro:SetSize(18, 18)
-    l.quadro:SetPoint("TOPLEFT", 24, y - 7)
-    caixa(l.quadro, { 0.04, 0.05, 0.06, 1 }, BORDA_OURO)
-    l.marca = l.quadro:CreateTexture(nil, "OVERLAY")
-    l.marca:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    l.marca:SetPoint("CENTER", 1, 0)
-    l.marca:SetSize(24, 24)
+    l.quadro:SetSize(32, 32)
+    l.quadro:SetPoint("TOPLEFT", 28, y - 6)
+    caixa(l.quadro, PAPEL, BORDA_TINTA)
+    l.marca = arte(l.quadro, "visto", 38, 38, "OVERLAY")
+    l.marca:SetVertexColor(0.18, 0.48, 0.20)
+    l.marca:SetPoint("CENTER", 3, 3)
     l.quadro:SetScript("OnClick", function()
       if strtrim(l.campo:GetText() or "") == "" then return end
       l.ok = not l.ok
@@ -872,27 +1042,27 @@ do
     end)
 
     local c = CreateFrame("EditBox", nil, f, "BackdropTemplate")
-    c:SetSize(350, 32)
-    c:SetPoint("TOPLEFT", 52, y)
-    caixa(c, { 0.04, 0.05, 0.06, 1 }, BORDA_SUAVE)
-    c:SetFont(FONTE, 13, "")
-    c:SetTextInsets(10, 10, 0, 0)
+    c:SetSize(520, 44)
+    c:SetPoint("TOPLEFT", 74, y)
+    caixa(c, PAPEL, BORDA_PAPEL)
+    c:SetFont(FONTE, 18, "")
+    c:SetTextInsets(14, 14, 0, 0)
     c:SetAutoFocus(false)
     c:SetMaxLetters(100)
     if i == 1 then
-      l.exemplo = texto(c, 13, { 0.45, 0.43, 0.40 })
-      l.exemplo:SetPoint("LEFT", 10, 0)
+      l.exemplo = texto(c, 18, { 0.49, 0.41, 0.29 })
+      l.exemplo:SetPoint("LEFT", 14, 0)
       l.exemplo:SetText(L.PLANS_EXAMPLE)
     end
     c:SetScript("OnTextChanged", function() pintar(l) end)
-    c:SetScript("OnEditFocusGained", function(s) s:SetBackdropBorderColor(unpack(BORDA_OURO)); pintar(l) end)
-    c:SetScript("OnEditFocusLost", function(s) s:SetBackdropBorderColor(unpack(BORDA_SUAVE)); salvar(); pintar(l) end)
-    c:SetScript("OnEscapePressed", function() f:Hide() end)
+    c:SetScript("OnEditFocusGained", function(s) s:SetBackdropBorderColor(unpack(VINHO)); pintar(l) end)
+    c:SetScript("OnEditFocusLost", function(s) s:SetBackdropBorderColor(unpack(BORDA_PAPEL)); salvar(); pintar(l) end)
+    c:SetScript("OnEscapePressed", function() janela:Hide() end)
     c:SetScript("OnEnterPressed", function() linhasP[i % MAX_PLANOS + 1].campo:SetFocus() end)
     c:SetScript("OnTabPressed", function() linhasP[i % MAX_PLANOS + 1].campo:SetFocus() end)
     l.campo = c
 
-    local hoje = botao(f, 84, 32, L.BTN_TODAY, "chip", function()
+    local hoje = botao(f, 152, 44, "", "primario", function()
       local tx = strtrim(c:GetText() or "")
       if tx == "" then return end
       db.itens = db.itens or {}
@@ -906,21 +1076,18 @@ do
       painel:Show()
       pintar(l)
     end)
+    hoje.txt:SetFont(FONTE, 17, "")
     l.hoje = hoje
-    hoje:SetPoint("TOPLEFT", 412, y)
+    hoje:SetPoint("TOPLEFT", 608, y)
     linhasP[i] = l
   end
 
-  local ok = botao(f, 120, 38, L.BTN_CLOSE, "primario", function() f:Hide() end)
-  ok:SetPoint("BOTTOMRIGHT", -24, 18)
   f:SetScript("OnHide", function(self)
     if self:IsShown() or not cdb then return end
     salvar()
   end)
-
   janelas.planos, janelas.hoje, janelas.linha1, janelas.pintar = f, linhasP[1].hoje, linhasP[1], pintar
-  janelas.abrirPlanos = function()
-    if f:IsShown() then f:Hide(); return end
+  f.preparar = function()
     for i, l in ipairs(linhasP) do
       local it = cdb.planos and cdb.planos[i]
       l.ok = it and it.ok or false
@@ -928,95 +1095,47 @@ do
       l.campo:SetCursorPosition(0)
       pintar(l)
     end
-    f:Show()
   end
 end
 
 ---------------------------------------------------------------------------
--- Configurações
+-- Página: configurações
 ---------------------------------------------------------------------------
 do
-  -- chave, rótulo, passo, mínimo, máximo, aceita desligar, unidade
-  local NUM = {
-    { "pullSeg",   L.CFG_SEC,     1,  1,  30,  false, "s" },
-    { "cidadeMin", L.CFG_CITY,    1,  1,  120, true,  "min" },
-    { "janelaMin", L.CFG_WINDOW,  1,  1,  60,  true,  "min" },
-    { "leilaoMin", L.CFG_AUCTION, 1,  1,  60,  true,  "min" },
-    { "profMin",   L.CFG_CRAFT,   1,  1,  60,  true,  "min" },
-    { "filaMin",   L.CFG_QUEUE,   1,  1,  120, true,  "min" },
-    { "desvioMin", L.CFG_IDLE,    1,  1,  120, true,  "min" },
-    { "pausaMin",  L.CFG_BREAK,   15, 15, 600, true,  "min" },
-    { "questMin",  L.CFG_QUEST,   5,  5,  240, true,  "min" },
-    { "reparoPct", L.CFG_REPAIR,  5,  0,  100, false, "%" },
-    { "bolsaMin",  L.CFG_BAG,     1,  0,  40,  false, "" },
-  }
-  local f = CreateFrame("Frame", "GoblinNannyConfig", UIParent, "BackdropTemplate")
-  f:SetSize(500, 62 + (#NUM + 4) * 34 + 70)
-  f:SetPoint("CENTER", 0, 20)
-  f:SetFrameStrata("DIALOG")
-  caixa(f, FUNDO_JANELA, BORDA_OURO)
-  f:EnableMouse(true)
-  f:SetMovable(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  f:Hide()
-  tinsert(UISpecialFrames, "GoblinNannyConfig")
-
-  local t = texto(f, 18, COR.ouro)
-  t:SetPoint("TOP", 0, -20)
-  t:SetText(L.CFG_TITLE)
-
+  local f = paginas.config
+  local rab = arte(f, "rabisco", 372, 166, "BACKGROUND", 1)
+  rab:SetPoint("BOTTOMRIGHT", -14, 24)
+  rab:SetAlpha(0.5)
   local atualizar = {}
-  local y = -58
-  local function linha(rotulo)
-    local r = texto(f, 13, COR.texto)
-    r:SetPoint("TOPLEFT", 24, y - 7)
-    r:SetWidth(310)
-    if r.SetWordWrap then r:SetWordWrap(false) end
-    r:SetText(rotulo)
-    local yy = y
-    y = y - 34
-    return yy
-  end
 
-  for _, op in ipairs({ { "pullAtivo", L.CFG_PULL }, { "pullOverlay", L.CFG_SCREEN } }) do
-    local yy = linha(op[2])
-    local c = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    c:SetSize(26, 26)
-    c:SetPoint("TOPRIGHT", -67, yy)
-    c:SetScript("OnClick", function(s) db[op[1]] = s:GetChecked() and true or false end)
-    table.insert(atualizar, function() c:SetChecked(db[op[1]]) end)
+  local function linha(x, y, rotulo)
+    local rt = texto(f, 16, TINTA)
+    rt:SetPoint("LEFT", f, "TOPLEFT", x, y - 17)
+    rt:SetWidth(206)
+    rt:SetJustifyV("MIDDLE")
+    rt:SetText(rotulo)
+    if #rotulo > 26 and rt:GetStringHeight() > 34 then rt:SetFont(FONTE, 14, "") end
   end
-
-  for _, op in ipairs({
-    { "tamanho", L.CFG_SIZE, { 1, 2, 3 }, { L.SIZE_1, L.SIZE_2, L.SIZE_3 } },
-    { "lado",    L.CFG_SIDE, { "L", "R" }, { L.SIDE_L, L.SIDE_R } },
-  }) do
-    local yy = linha(op[2])
-    local b
-    local function mostrar()
-      for i, v in ipairs(op[3]) do
-        if db[op[1]] == v then b.txt:SetText(op[4][i]) end
-      end
-    end
-    b = botao(f, 140, 26, "", "chip", function()
-      for i, v in ipairs(op[3]) do
-        if db[op[1]] == v then db[op[1]] = op[3][i % #op[3] + 1]; break end
-      end
-      mostrar()
-    end)
-    b:SetPoint("TOPRIGHT", -24, yy)
-    janelas[op[1]] = b
+  -- tipos: liga (chave) | num (passo, mínimo, máximo, aceita desligar, unidade) | op (valores, nomes)
+  local function liga(x, y, chave)
+    local c = CreateFrame("Button", nil, f, "BackdropTemplate")
+    c:SetSize(32, 32)
+    c:SetPoint("TOPRIGHT", f, "TOPLEFT", x + 350, y - 1)
+    caixa(c, PAPEL, BORDA_TINTA)
+    local v = arte(c, "visto", 38, 38, "OVERLAY")
+    v:SetVertexColor(0.18, 0.48, 0.20)
+    v:SetPoint("CENTER", 3, 3)
+    local function mostrar() v:SetShown(db[chave] and true or false) end
+    c:SetScript("OnClick", function() db[chave] = not db[chave]; mostrar() end)
     table.insert(atualizar, mostrar)
   end
-
-  for _, op in ipairs(NUM) do
-    local chave, rotulo, passo, minimo, maximo, desliga, un = unpack(op)
-    local yy = linha(rotulo)
-    local valor = texto(f, 13, COR.ouro)
-    valor:SetPoint("TOPRIGHT", -56, yy - 7)
-    valor:SetWidth(76)
+  local function num(x, y, chave, passo, minimo, maximo, desliga, un)
+    local q = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    q:SetSize(134, 34)
+    q:SetPoint("TOPRIGHT", f, "TOPLEFT", x + 350, y)
+    caixa(q, PAPEL, BORDA_TINTA)
+    local valor = texto(q, 16, TINTA)
+    valor:SetPoint("CENTER")
     valor:SetJustifyH("CENTER")
     local function mostrar()
       local v = db[chave]
@@ -1034,19 +1153,65 @@ do
       if chave == "pausaMin" then db.proxPausa = nil end
       mostrar()
     end
-    botao(f, 28, 26, "-", "chip", function() mudar(-1) end):SetPoint("TOPRIGHT", -136, yy)
-    botao(f, 28, 26, "+", "chip", function() mudar(1) end):SetPoint("TOPRIGHT", -24, yy)
+    local menos = botao(q, 30, 34, "-", "chip", function() mudar(-1) end)
+    menos:SetPoint("LEFT")
+    menos.txt:SetFont(FONTE, 20, "")
+    local mais = botao(q, 30, 34, "+", "chip", function() mudar(1) end)
+    mais:SetPoint("RIGHT")
+    mais.txt:SetFont(FONTE, 20, "")
+    table.insert(atualizar, mostrar)
+  end
+  local function op(x, y, chave, valores, nomes)
+    local b
+    local function mostrar()
+      for i, v in ipairs(valores) do if db[chave] == v then b.txt:SetText(nomes[i]) end end
+    end
+    b = botao(f, 134, 34, "", "papel", function()
+      for i, v in ipairs(valores) do
+        if db[chave] == v then db[chave] = valores[i % #valores + 1]; break end
+      end
+      mostrar()
+    end)
+    b:SetPoint("TOPRIGHT", f, "TOPLEFT", x + 350, y)
+    janelas[chave] = b
     table.insert(atualizar, mostrar)
   end
 
-  local ok = botao(f, 120, 38, L.BTN_CLOSE, "primario", function() f:Hide() end)
-  ok:SetPoint("BOTTOMRIGHT", -24, 18)
+  local GRUPOS = {
+    { 26, -22, L.GRP_COMBAT, {
+      { L.CFG_PULL, liga, "pullAtivo" }, { L.CFG_SCREEN, liga, "pullOverlay" },
+      { L.CFG_SEC, num, "pullSeg", 1, 1, 30, false, "s" } } },
+    { 412, -22, L.GRP_NANNY, {
+      { L.CFG_SIZE, op, "tamanho", { 1, 2, 3 }, { L.SIZE_1, L.SIZE_2, L.SIZE_3 } },
+      { L.CFG_SIDE, op, "lado", { "L", "R" }, { L.SIDE_L, L.SIDE_R } },
+      { L.CFG_BREAK, num, "pausaMin", 15, 15, 600, true, "min" } } },
+    { 26, -216, L.GRP_IDLE, {
+      { L.CFG_CITY, num, "cidadeMin", 1, 1, 120, true, "min" }, { L.CFG_WINDOW, num, "janelaMin", 1, 1, 60, true, "min" },
+      { L.CFG_AUCTION, num, "leilaoMin", 1, 1, 60, true, "min" }, { L.CFG_CRAFT, num, "profMin", 1, 1, 60, true, "min" },
+      { L.CFG_QUEUE, num, "filaMin", 1, 1, 120, true, "min" }, { L.CFG_IDLE, num, "desvioMin", 1, 1, 120, true, "min" } } },
+    { 412, -216, L.GRP_FORGET, {
+      { L.CFG_QUEST, num, "questMin", 5, 5, 240, true, "min" }, { L.CFG_REPAIR, num, "reparoPct", 5, 0, 100, false, "%" },
+      { L.CFG_BAG, num, "bolsaMin", 1, 0, 40, false, "" } } },
+  }
+  for _, g in ipairs(GRUPOS) do
+    local x, y = g[1], g[2]
+    local t = texto(f, 21, VINHO)
+    t:SetPoint("TOPLEFT", x, y)
+    t:SetText(g[3])
+    local risco = f:CreateTexture(nil, "ARTWORK")
+    risco:SetColorTexture(0.56, 0.41, 0.20, 0.9)
+    risco:SetSize(350, 2)
+    risco:SetPoint("TOPLEFT", x, y - 29)
+    for i, l in ipairs(g[4]) do
+      local yy = y - 42 - (i - 1) * 44
+      linha(x, yy, l[1])
+      l[2](x, yy, unpack(l, 3))
+    end
+  end
 
   janelas.config = f
-  janelas.abrirConfig = function()
-    if f:IsShown() then f:Hide(); return end
+  f.preparar = function()
     for _, fn in ipairs(atualizar) do fn() end
-    f:Show()
   end
 end
 
@@ -1112,8 +1277,10 @@ do
   local function ir(alvo, fx, fy)
     local e, b = alvo:GetLeft(), alvo:GetBottom()
     if not (e and b) then return end
+    local k = (alvo:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    e, b = e * k, b * k
     local x0, y0 = cx, cy
-    local x1, y1 = e + alvo:GetWidth() * (fx or 0.5), b + alvo:GetHeight() * (fy or 0.5)
+    local x1, y1 = e + alvo:GetWidth() * k * (fx or 0.5), b + alvo:GetHeight() * k * (fy or 0.5)
     animar(0.8, function(p) porCursor(x0 + (x1 - x0) * p, y0 + (y1 - y0) * p) end)
     espera(0.25)
   end
@@ -1146,15 +1313,24 @@ do
     espera(0.4)
   end
 
-  local function aoLado(j, abrir)
-    if not j:IsShown() then abrir() end
+  local passo = 0
+  local function aoLado(j)
     j:ClearAllPoints()
     j:SetClampedToScreen(true)
     j:SetPoint("RIGHT", UIParent, "RIGHT", -24, 0)
   end
+  local function abrirPagina(n)
+    janela:SetScale(janelas.ESCALA * 0.8)
+    aoLado(janela)
+    janelas.mostrar(n)
+  end
+  -- durante a demonstração o painel vai pro meio, longe da babá e do balão
   local function posPainel()
     painel:ClearAllPoints()
-    if db.pos then
+    if passo > 0 then
+      local k = UIParent:GetHeight() / 768
+      painel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 366 * k, 690 * k)
+    elseif db.pos then
       painel:SetPoint(db.pos[1], UIParent, db.pos[2], db.pos[3], db.pos[4])
     else
       painel:SetPoint("TOP", 0, -120)
@@ -1186,6 +1362,7 @@ do
   local ROTEIRO = {
     function() -- escrever a lista
       editor:Hide()
+      posPainel()
       lista()
       contornar(painel)
       espera(0.6)
@@ -1193,7 +1370,7 @@ do
       clicar(L.DEMO_RIGHT, function()
         for _, c in ipairs(campos) do c:SetText(""); c:ClearFocus() end
         editor:Show()
-        aoLado(editor, function() end)
+        aoLado(editor)
         contornar(editor)
       end)
       ir(campos[1], 0.6, 0.4)
@@ -1236,8 +1413,8 @@ do
       espera(1.8)
     end,
     function() -- escrever um plano
-      aoLado(janelas.planos, janelas.abrirPlanos)
-      contornar(janelas.planos)
+      abrirPagina("planos")
+      contornar(janela)
       janelas.linha1.campo:SetText("")
       janelas.pintar(janelas.linha1)
       espera(0.8)
@@ -1248,7 +1425,7 @@ do
     end,
     function() -- mandar o plano pra lista de hoje
       lista(L.DEMO_1, L.DEMO_2)
-      aoLado(janelas.planos, janelas.abrirPlanos)
+      abrirPagina("planos")
       janelas.linha1.campo:SetText(L.DEMO_3)
       janelas.pintar(janelas.linha1)
       contornar(janelas.hoje)
@@ -1272,8 +1449,8 @@ do
       espera(4)
     end,
     function() -- configurações
-      aoLado(janelas.config, janelas.abrirConfig)
-      contornar(janelas.config)
+      abrirPagina("config")
+      contornar(janela)
       espera(0.8)
       ir(janelas.tamanho)
       for _ = 1, 3 do
@@ -1283,7 +1460,7 @@ do
     end,
   }
 
-  local passo, co = 0, nil
+  local co
 
   local function guardar()
     if db.tutSalvo then return end
@@ -1305,11 +1482,8 @@ do
     co = nil
     demo:Hide(); etiqueta:Hide(); anel:Hide(); realce:Hide(); vitrine:Hide()
     editor:Hide()
-    for _, j in ipairs({ janelas.planos, janelas.config }) do
-      j:Hide()
-      j:ClearAllPoints()
-      j:SetPoint("CENTER", 0, 30)
-    end
+    janela:Hide()
+    janelas.centralizar()
     posPainel()
   end
 
@@ -1325,8 +1499,8 @@ do
   end
 
   local function mostrar(n)
-    limparCena()
     passo = n
+    limparCena()
     if n ~= 5 then seta:Show() end
     if cx == 0 then porCursor(UIParent:GetWidth() * 0.5, UIParent:GetHeight() * 0.4) end
     demo:Show()
@@ -1358,6 +1532,7 @@ do
     if baba.combate then return end
     if passo > 0 then encerrar(); return end
     editor:Hide()
+    janela:Hide()
     guardar()
     janelas.mudo = true
     mostrar(1)
@@ -1371,7 +1546,7 @@ local boas = CreateFrame("Frame", "GoblinNannyWelcome", UIParent, "BackdropTempl
 boas:SetSize(760, 600)
 boas:SetPoint("CENTER")
 boas:SetFrameStrata("DIALOG")
-caixa(boas, FUNDO_JANELA, BORDA_BRONZE)
+moldura(boas, 6, 16)
 boas:EnableMouse(true)
 boas:SetMovable(true)
 boas:RegisterForDrag("LeftButton")
@@ -2269,6 +2444,12 @@ local function ligaDesliga(v, atual)
   return not atual
 end
 
+janelas.testar = function()
+  testeAte = GetTime() + 3
+  iniciarAlerta(); tocarAlarme()
+  C_Timer.After(3, function() if not emCombate then pararAlerta() end end)
+end
+
 SLASH_GOBLINNANNY1 = "/nanny"
 SLASH_GOBLINNANNY2 = "/foco"
 SlashCmdList.GOBLINNANNY = function(entrada)
@@ -2305,9 +2486,7 @@ SlashCmdList.GOBLINNANNY = function(entrada)
   elseif cmd == "info" then
     abrirBoasVindas()
   elseif cmd == "teste" then
-    testeAte = GetTime() + 3
-    iniciarAlerta(); tocarAlarme()
-    C_Timer.After(3, function() if not emCombate then pararAlerta() end end)
+    janelas.testar()
   elseif cmd == "pull" then
     db.pullAtivo = ligaDesliga(resto, db.pullAtivo); msg(db.pullAtivo and L.PULL_ON or L.PULL_OFF)
   elseif cmd == "tela" then
