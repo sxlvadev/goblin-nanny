@@ -92,10 +92,10 @@ local AREIA       = { 0.93, 0.86, 0.70 }
 local ESTILOS = {
   primario   = { fundo = { 0.48, 0.11, 0.07, 1 }, borda = { 0.79, 0.64, 0.15, 1 }, cor = COR.ouro,  tam = 14 },
   secundario = { fundo = { 0.27, 0.165, 0.10, 1 }, borda = { 0.54, 0.37, 0.13, 1 }, cor = AREIA,     tam = 13 },
-  chip       = { fundo = { 0.27, 0.165, 0.10, 1 }, borda = { 0.54, 0.37, 0.13, 1 }, cor = COR.ouro,  tam = 12 },
-  aba        = { fundo = { 0.27, 0.165, 0.10, 1 }, borda = { 0.54, 0.37, 0.13, 1 }, cor = AREIA,     tam = 20 },
-  latao      = { fundo = { 0.72, 0.51, 0.18, 1 },  borda = { 0.94, 0.81, 0.49, 1 }, cor = TINTA,     tam = 18 },
-  papel      = { fundo = PAPEL,                    borda = BORDA_TINTA,             cor = TINTA,     tam = 16 },
+  chip       = { fundo = { 0.27, 0.165, 0.10, 1 }, borda = { 0.54, 0.37, 0.13, 1 }, cor = COR.ouro,  tam = 12, canto = 10 },
+  aba        = { fundo = { 0.27, 0.165, 0.10, 1 }, borda = { 0.54, 0.37, 0.13, 1 }, cor = AREIA,     tam = 20, canto = 13 },
+  latao      = { fundo = { 0.72, 0.51, 0.18, 1 },  borda = { 0.94, 0.81, 0.49, 1 }, cor = TINTA,     tam = 18, canto = 13 },
+  papel      = { fundo = PAPEL,                    borda = BORDA_TINTA,             cor = TINTA,     tam = 16, canto = 10 },
 }
 
 local ARTE = "Interface\\AddOns\\GoblinNanny\\media\\"
@@ -152,11 +152,63 @@ local function pergaminho(f)
   return t
 end
 
-local function botao(pai, w, h, rotulo, estilo, aoClicar)
+-- Caixa de cantos redondos montada em 9 pedaços; aceita as mesmas chamadas de cor do backdrop
+local function fatias(f, nome, c, camada)
+  local U = 20 / 64
+  local t = {}
+  for i = 1, 9 do
+    local x = f:CreateTexture(nil, camada, nil, 1)
+    x:SetTexture(ARTE .. nome)
+    if x.SetSnapToPixelGrid then x:SetSnapToPixelGrid(false); x:SetTexelSnappingBias(0) end
+    t[i] = x
+  end
+  local cantos = { { 1, "TOPLEFT", 0, U, 0, U }, { 3, "TOPRIGHT", 1 - U, 1, 0, U },
+    { 7, "BOTTOMLEFT", 0, U, 1 - U, 1 }, { 9, "BOTTOMRIGHT", 1 - U, 1, 1 - U, 1 } }
+  for _, k in ipairs(cantos) do
+    t[k[1]]:SetSize(c, c)
+    t[k[1]]:SetPoint(k[2])
+    t[k[1]]:SetTexCoord(k[3], k[4], k[5], k[6])
+  end
+  local function entre(i, a, pa, b, pb, ...)
+    t[i]:SetPoint("TOPLEFT", t[a], pa)
+    t[i]:SetPoint("BOTTOMRIGHT", t[b], pb)
+    t[i]:SetTexCoord(...)
+  end
+  entre(2, 1, "TOPRIGHT", 3, "BOTTOMLEFT", U, 1 - U, 0, U)
+  entre(8, 7, "TOPRIGHT", 9, "BOTTOMLEFT", U, 1 - U, 1 - U, 1)
+  entre(4, 1, "BOTTOMLEFT", 7, "TOPRIGHT", 0, U, U, 1 - U)
+  entre(6, 3, "BOTTOMLEFT", 9, "TOPRIGHT", 1 - U, 1, U, 1 - U)
+  entre(5, 1, "BOTTOMRIGHT", 9, "TOPLEFT", U, 1 - U, U, 1 - U)
+  return t
+end
+
+local function pintavel(f, fundo, borda, corF, corB)
+  f.SetBackdropColor = function(_, vr, vg, vb, va)
+    for _, t in ipairs(fundo) do t:SetVertexColor(vr, vg, vb, va or 1) end
+  end
+  f.SetBackdropBorderColor = function(_, vr, vg, vb, va)
+    for _, t in ipairs(borda) do t:SetVertexColor(vr, vg, vb, va or 1) end
+  end
+  f:SetBackdropColor(unpack(corF))
+  f:SetBackdropBorderColor(unpack(corB))
+end
+
+local function caixaRedonda(f, fundo, borda, canto)
+  pintavel(f, fatias(f, "bt_fundo", canto or 9, "BACKGROUND"), fatias(f, "bt_borda", canto or 9, "BORDER"), fundo, borda)
+end
+
+local function bola(f, fundo, borda)
+  local a, b = arte(f, "bola_fundo", 10, 10, "BACKGROUND", 1), arte(f, "bola_borda", 10, 10, "BORDER", 1)
+  a:SetAllPoints()
+  b:SetAllPoints()
+  pintavel(f, { a }, { b }, fundo, borda)
+end
+
+local function botao(pai, w, h, rotulo, estilo, aoClicar, redondo)
   local e = ESTILOS[estilo]
-  local b = CreateFrame("Button", nil, pai, "BackdropTemplate")
+  local b = CreateFrame("Button", nil, pai)
   b:SetSize(w, h)
-  caixa(b, e.fundo, e.borda)
+  if redondo then bola(b, e.fundo, e.borda) else caixaRedonda(b, e.fundo, e.borda, math.min(e.canto or 9, h / 2)) end
   local t = texto(b, e.tam, e.cor)
   t:SetPoint("CENTER")
   t:SetJustifyH("CENTER")
@@ -528,7 +580,7 @@ painel:Hide()
 local pFolha = pergaminho(painel)
 local pRotulo = texto(painel, 14, COR.ouro)
 pRotulo:SetPoint("TOPLEFT", 19, -12)
-pRotulo:SetWidth(182)
+pRotulo:SetWidth(164)
 if pRotulo.SetWordWrap then pRotulo:SetWordWrap(false) end
 
 local pVazio = texto(painel, 13, TINTA)
@@ -541,10 +593,10 @@ local janelas = {}    -- abrirPlanos, abrirConfig (definidas mais abaixo)
 
 -- Botõezinhos no topo do painel: planos, configurações e minimizar
 local function botaoTopo(xOff, dica, aoClicar)
-  local b = CreateFrame("Button", nil, painel, "BackdropTemplate")
-  b:SetSize(16, 16)
-  b:SetPoint("TOPRIGHT", xOff - 9, -11)
-  caixa(b, ESTILOS.chip.fundo, ESTILOS.chip.borda)
+  local b = CreateFrame("Button", nil, painel)
+  b:SetSize(20, 20)
+  b:SetPoint("TOPRIGHT", xOff * 1.1 - 6, -9)
+  bola(b, ESTILOS.chip.fundo, ESTILOS.chip.borda)
   b:SetScript("OnEnter", function(s)
     s:SetBackdropBorderColor(1, 0.82, 0, 1)
     GameTooltip:SetOwner(s, "ANCHOR_TOP")
@@ -571,8 +623,14 @@ local bMinV = bMin:CreateTexture(nil, "OVERLAY")
 bMinV:SetColorTexture(1, 0.82, 0, 1)
 bMinV:SetSize(2, 8)
 bMinV:SetPoint("CENTER")
-icone(botaoTopo(-30, L.CFG_TITLE, function() janelas.abrirConfig() end), "Interface\\Icons\\INV_Misc_Gear_01", 14):SetPoint("CENTER")
-icone(botaoTopo(-50, L.PLANS_TITLE, function() janelas.abrirPlanos() end), "Interface\\Icons\\INV_Misc_Note_01", 14):SetPoint("CENTER")
+for _, d in ipairs({
+  { -30, L.CFG_TITLE, "ic_config", function() janelas.abrirConfig() end },
+  { -50, L.PLANS_TITLE, "ic_planos", function() janelas.abrirPlanos() end },
+}) do
+  local t = arte(botaoTopo(d[1], d[2], d[4]), d[3], 12, 12)
+  t:SetVertexColor(1, 0.82, 0)
+  t:SetPoint("CENTER")
+end
 do
   local q = texto(botaoTopo(-70, L.TUT_TITLE, function() janelas.tutorial() end), 12, COR.ouro)
   q:SetPoint("CENTER")
@@ -591,7 +649,7 @@ for i = 1, MAX_ITENS do
   local q = CreateFrame("Frame", nil, b, "BackdropTemplate")
   q:SetSize(14, 14)
   q:SetPoint("TOPLEFT", 0, -1)
-  caixa(q, PAPEL, BORDA_TINTA)
+  caixaRedonda(q, PAPEL, BORDA_TINTA, 4)
   local marca = arte(q, "visto", 19, 19, "OVERLAY")
   marca:SetVertexColor(0.18, 0.48, 0.20)
   marca:SetPoint("CENTER", 2, 2)
@@ -769,7 +827,7 @@ for i = 1, MAX_ITENS do
   local c = CreateFrame("EditBox", nil, editor, "BackdropTemplate")
   c:SetSize(408, 34)
   c:SetPoint("TOPLEFT", 48, -70 - (i - 1) * 40)
-  caixa(c, PAPEL, BORDA_PAPEL)
+  caixaRedonda(c, PAPEL, BORDA_PAPEL, 7)
   c:SetFont(FONTE, 14, "")
   c:SetTextColor(unpack(TINTA))
   c:SetTextInsets(12, 12, 0, 0)
@@ -867,12 +925,14 @@ end)
 -- Medidas iguais às do desenho; a escala ajusta pro tamanho da tela do jogo.
 ---------------------------------------------------------------------------
 local janela = CreateFrame("Frame", "GoblinNannyWindow", UIParent)
-janelas.ESCALA = 0.77
+-- com a babá em cima, ocupa uns 75% da altura da tela em qualquer resolução ou escala de interface
+function janelas.escala()
+  return UIParent:GetHeight() * 0.75 / 816
+end
 local paginas = {}
 do
   local f = janela
   f:SetSize(1100, 724)
-  f:SetScale(janelas.ESCALA)
   f:SetPoint("CENTER", 0, -40)
   f:SetFrameStrata("DIALOG")
   f:EnableMouse(true)
@@ -890,14 +950,14 @@ do
   for _, e in ipairs({ { "eng1", 170, 935, 3 }, { "eng2", 112, 1048, -14 }, { "eng2", 92, 1064, -702 }, { "eng1", 72, 968, -704 } }) do
     arte(fundo, e[1], e[2], e[2], "BACKGROUND"):SetPoint("CENTER", f, "TOPLEFT", e[3], e[4])
   end
-  moldura(f, 7, 20)
+  moldura(f, 10, 22)
   local folha = pergaminho(f)
   folha:SetPoint("TOPLEFT", 290, -70)
   folha:SetPoint("BOTTOMRIGHT", -22, 22)
 
   local titulo = texto(f, 31, COR.ouro)
   titulo:SetPoint("TOPLEFT", 298, -24)
-  local x = botao(f, 40, 40, "", "primario", function() f:Hide() end)
+  local x = botao(f, 42, 42, "", "primario", function() f:Hide() end, true)
   x:SetPoint("TOPRIGHT", -24, -18)
   local xt = texto(x, 26, COR.ouro)
   xt:SetPoint("CENTER", 0, 1)
@@ -912,17 +972,17 @@ do
   local enfeite = arte(frente, "almotolia", 120, 108)
   local menu = CreateFrame("Frame", nil, f)
   menu:SetFrameLevel((f:GetFrameLevel() or 1) + 8)
-  menu:SetPoint("TOPLEFT", 8, -278)
-  menu:SetSize(274, 416)
+  menu:SetPoint("TOPLEFT", 11, -278)
+  menu:SetSize(271, 410)
   local tapa = menu:CreateTexture(nil, "BACKGROUND")
   tapa:SetTexture(ARTE .. "couro")
   tapa:SetAllPoints()
-  tapa:SetTexCoord(1 / 1086, 275 / 1086, 271 / 710, 687 / 710)
+  tapa:SetTexCoord(1 / 1080, 272 / 1080, 268 / 704, 678 / 704)
 
   local abas = {}
   local function aba(i, rotulo, aoClicar)
     local b = botao(menu, 222, 54, rotulo, "aba", aoClicar)
-    b:SetPoint("TOPLEFT", 28, -20 - (i - 1) * 66)
+    b:SetPoint("TOPLEFT", 25, -20 - (i - 1) * 66)
     b.txt:SetWidth(210)
     if b.txt.SetWordWrap then b.txt:SetWordWrap(false) end
     abas[i] = b
@@ -932,7 +992,7 @@ do
   aba(3, L.LIST_TITLE, function() f:Hide(); janelas.abrirLista() end)
   aba(4, L.TUT_TITLE, function() f:Hide(); janelas.tutorial() end)
   local bTeste = botao(menu, 222, 48, L.BTN_TEST, "latao", function() janelas.testar() end)
-  bTeste:SetPoint("BOTTOMLEFT", 28, 14)
+  bTeste:SetPoint("BOTTOMLEFT", 25, 14)
 
   for _, n in ipairs({ "config", "planos" }) do
     local pg = CreateFrame("Frame", n == "config" and "GoblinNannyConfig" or "GoblinNannyPlans", f)
@@ -964,6 +1024,7 @@ do
     enfeite:SetSize(e[2], e[3])
     enfeite:ClearAllPoints()
     enfeite:SetPoint(e[4], f, e[5], e[6], e[7])
+    if not f:IsShown() and not (baba.emTutorial and baba.emTutorial()) then f:SetScale(janelas.escala()) end
     f:Show()
     if paginas[n].preparar then paginas[n].preparar() end
     paginas[n]:Show()
@@ -972,7 +1033,7 @@ do
     if f:IsShown() and paginas[n]:IsShown() then f:Hide() else janelas.mostrar(n) end
   end
   function janelas.centralizar()
-    f:SetScale(janelas.ESCALA)
+    f:SetScale(janelas.escala())
     f:ClearAllPoints()
     f:SetPoint("CENTER", UIParent, "CENTER", 0, -40)
   end
@@ -995,7 +1056,7 @@ do
   d:SetPoint("TOPLEFT", 28, -22)
   d:SetWidth(732)
   d:SetSpacing(3)
-  d:SetText(L.PLANS_HINT)
+  d:SetText((L.PLANS_HINT:gsub("%s+2%. ", "\n2. ")))
 
   local linhasP = {}
   local function pintar(l)
@@ -1030,7 +1091,7 @@ do
     l.quadro = CreateFrame("Button", nil, f, "BackdropTemplate")
     l.quadro:SetSize(32, 32)
     l.quadro:SetPoint("TOPLEFT", 28, y - 6)
-    caixa(l.quadro, PAPEL, BORDA_TINTA)
+    caixaRedonda(l.quadro, PAPEL, BORDA_TINTA, 7)
     l.marca = arte(l.quadro, "visto", 38, 38, "OVERLAY")
     l.marca:SetVertexColor(0.18, 0.48, 0.20)
     l.marca:SetPoint("CENTER", 3, 3)
@@ -1044,7 +1105,7 @@ do
     local c = CreateFrame("EditBox", nil, f, "BackdropTemplate")
     c:SetSize(520, 44)
     c:SetPoint("TOPLEFT", 74, y)
-    caixa(c, PAPEL, BORDA_PAPEL)
+    caixaRedonda(c, PAPEL, BORDA_PAPEL, 9)
     c:SetFont(FONTE, 18, "")
     c:SetTextInsets(14, 14, 0, 0)
     c:SetAutoFocus(false)
@@ -1118,14 +1179,12 @@ do
   end
   -- tipos: liga (chave) | num (passo, mínimo, máximo, aceita desligar, unidade) | op (valores, nomes)
   local function liga(x, y, chave)
-    local c = CreateFrame("Button", nil, f, "BackdropTemplate")
-    c:SetSize(32, 32)
-    c:SetPoint("TOPRIGHT", f, "TOPLEFT", x + 350, y - 1)
-    caixa(c, PAPEL, BORDA_TINTA)
-    local v = arte(c, "visto", 38, 38, "OVERLAY")
-    v:SetVertexColor(0.18, 0.48, 0.20)
-    v:SetPoint("CENTER", 3, 3)
-    local function mostrar() v:SetShown(db[chave] and true or false) end
+    local c = CreateFrame("Button", nil, f)
+    c:SetSize(68, 34)
+    c:SetPoint("TOPRIGHT", f, "TOPLEFT", x + 350, y)
+    local v = arte(c, "chave_on", 68, 34)
+    v:SetPoint("CENTER")
+    local function mostrar() v:SetTexture(ARTE .. (db[chave] and "chave_on" or "chave_off")) end
     c:SetScript("OnClick", function() db[chave] = not db[chave]; mostrar() end)
     table.insert(atualizar, mostrar)
   end
@@ -1133,7 +1192,7 @@ do
     local q = CreateFrame("Frame", nil, f, "BackdropTemplate")
     q:SetSize(134, 34)
     q:SetPoint("TOPRIGHT", f, "TOPLEFT", x + 350, y)
-    caixa(q, PAPEL, BORDA_TINTA)
+    caixaRedonda(q, PAPEL, BORDA_TINTA, 10)
     local valor = texto(q, 16, TINTA)
     valor:SetPoint("CENTER")
     valor:SetJustifyH("CENTER")
@@ -1153,10 +1212,10 @@ do
       if chave == "pausaMin" then db.proxPausa = nil end
       mostrar()
     end
-    local menos = botao(q, 30, 34, "-", "chip", function() mudar(-1) end)
+    local menos = botao(q, 32, 34, "-", "chip", function() mudar(-1) end)
     menos:SetPoint("LEFT")
     menos.txt:SetFont(FONTE, 20, "")
-    local mais = botao(q, 30, 34, "+", "chip", function() mudar(1) end)
+    local mais = botao(q, 32, 34, "+", "chip", function() mudar(1) end)
     mais:SetPoint("RIGHT")
     mais.txt:SetFont(FONTE, 20, "")
     table.insert(atualizar, mostrar)
@@ -1320,7 +1379,7 @@ do
     j:SetPoint("RIGHT", UIParent, "RIGHT", -24, 0)
   end
   local function abrirPagina(n)
-    janela:SetScale(janelas.ESCALA * 0.8)
+    janela:SetScale(janelas.escala() * 0.8)
     aoLado(janela)
     janelas.mostrar(n)
   end
