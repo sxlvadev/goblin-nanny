@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.2
+## v1.2 (2026-12-21)
 - New: the nanny now shows up on screen and scolds you herself, in a speech bubble. Giant for the important alerts, small for the rest
 - New: 53 lines with her own personality, picked at random and adapted to all 10 languages
 - New: step-by-step tutorial where the nanny explains and a demo cursor uses the real interface (the ? on the panel or `/nanny tutorial`)
