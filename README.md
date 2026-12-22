@@ -18,7 +18,13 @@
 - **Fully localized in 10 languages:** English, Português, Deutsch, Français, Español, Русский, 简体中文, 繁體中文, 한국어, Italiano. The nanny scolds you in each of them, with jokes adapted to the language.
 - Commands: `/nanny` (or `/foco`).
 
-![Pull alarm](docs/pull-alarm.png)
+![Pick a mode](docs/modes.jpg)
+
+![Alt+Tab mode alert](docs/alt-tab-alert.jpg)
+
+![Pull alarm in Focus mode](docs/pull-alarm.jpg)
+
+![Alt+Tab mode settings](docs/settings.jpg)
 
 ## Install
 Get it on [CurseForge](https://www.curseforge.com/wow/addons/goblin-nanny), or download this repository and copy it to
