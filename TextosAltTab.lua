@@ -1,4 +1,4 @@
--- Goblin Nanny: textos do modo Alt+Tab, da escolha de modo e da página de sons.
+-- Goblin Nanny: textos do modo Alt+Tab, da escolha de modo e das sugestões ao entrar.
 -- Junta no idioma do cliente o que já existe em ns.L e ns.FALAS. As piadas são adaptadas, não traduzidas.
 local ADDON, ns = ...
 
@@ -8,9 +8,7 @@ local CHAVES = {
   "C_VOO", "C_FABRICA", "C_VIDA", "C_GRUPO", "C_CONVITE", "C_SUSSURRO", "C_APANHA", "C_CAINDO",
   "AT_WHILE", "S_VOO", "S_FABRICA", "S_VIDA", "S_GRUPO", "S_CONVITE", "S_SUSSURRO", "S_APANHA", "S_CAINDO",
   "CH_TITLE", "CH_SUB", "CH_F_SUB", "CH_F_LIST", "CH_A_SUB", "CH_A_LIST", "CH_FOOT",
-  "SND_TITLE", "SG_SCOLD", "SG_REMIND", "SG_DONE", "SG_RUN", "F_PULL", "F_IDLE", "F_BREAK", "F_REPAIR", "F_BAG", "F_QUEST", "F_CALL",
-  "SND_ON", "SND_RESET",
-  "SN_FLAG", "SN_RAID", "SN_ALARM", "SN_ALARM2", "SN_CLOCK", "SN_ANVIL", "SN_BAG", "SN_QUEST", "SN_PING", "SN_JEWEL", "SN_SOFT", "SN_NONE",
+  "SND_ON", "SUG_TITLE", "SUG_MORE", "SUG_ON", "SUG_ONE", "SUG_MANY", "SUG_MANYX", "SUG_FIN", "SUG_PROF", "SUG_TRAIN", "SUG_REST",
 }
 
 local UI, F = {}, {}
@@ -20,9 +18,7 @@ UI.ptBR = {
   "Voo chegou", "Terminou de fabricar", "Vida e mana cheias", "Grupo, fila ou ready check", "Convite, summon ou troca", "Sussurro", "Apanhando parado", "Quase caindo",
   "Enquanto você passeava:", "O voo chegou", "A fabricação terminou", "Você já descansou", "Te chamaram pro grupo", "Tem um convite na tela", "%s te mandou um sussurro", "Tem bicho te batendo", "O jogo vai te desconectar",
   "Como você quer que eu trabalhe?", "Escolhe logo. Dá pra trocar depois nas configurações.", "Eu fico em cima de você.", "Pergunto o que veio fazer\nDou bronca se enrolar\nGrito se parar no pull\nLembro da pausa", "Vai fazer outra coisa, eu te chamo.", "Voo chegou\nAcabou de fabricar\nTe chamaram\nTem bicho te batendo", "Consertar, bolsa cheia e quests prontas: eu aviso nos dois.",
-  "Sons", "Bronca", "Lembretes", "Alt+Tab: tarefa acabou", "Alt+Tab: corre!", "Bate logo! (pull)", "Parado, enrolando", "Hora da pausa", "Consertar", "Bolsa cheia", "Trainer e quests", "Grupo, convite, sussurro",
-  "Sons ligados", "Voltar ao padrão",
-  "Bandeira tomada", "Aviso de raide", "Despertador", "Despertador forte", "Relógio suave", "Bigorna", "Mochila", "Quest completa", "Ping do mapa", "Joia pronta", "Aviso leve", "Som do jogo",
+  "Sons ligados", "Sem ideia? Clica numa", "Outras", "Sugestões ao entrar", "Entregar %s", "Entregar %d quests em %s", "Entregar %d quests", "Terminar %s", "Subir %s até %d", "Falar com o trainer de %s", "Upar com XP descansado",
 }
 F.ptBR = {
   VOO      = { "Chegou! Desce do bicho que ele tem mais o que fazer.", "O voo acabou faz tempo. Vai morar aí em cima?", "Pousou! Paguei passagem só de ida, anda." },
@@ -33,6 +29,7 @@ F.ptBR = {
   SUSSURRO = { "Falaram com você. Responde, mal-educado.", "{q} te mandou mensagem. Eu não li. Li sim.", "Tem recado de {q}. Deixar no vácuo é feio." },
   APANHA   = { "Tem bicho te batendo, e você aí no celular. Volta!", "Tão te batendo! Eu não vou pagar esse conserto.", "Larga isso e luta! Fantasma não faz quest." },
   CAINDO   = { "O jogo vai te expulsar! Mexe esse dedo!", "Mais um pouco e te botam pra fora. Anda!", "Vai cair! Dá um pulo aí, só pra eu ver." },
+  SUGERE   = { "Sem ideia, né? Já olhei suas coisas. Escolhe uma.", "Fucei seu diário e achei serviço. Escolhe aí.", "Eu já fiz a lista por você, preguiçoso. É só clicar." },
 }
 
 UI.enUS = {
@@ -40,9 +37,7 @@ UI.enUS = {
   "Flight landed", "Crafting finished", "Health and mana full", "Group, queue, ready check", "Invite, summon or trade", "Whisper", "Getting hit while idle", "About to be kicked",
   "While you were wandering:", "Your flight landed", "Your crafting is done", "You're fully rested", "Your group is calling", "There's a request on screen", "%s whispered you", "Something is hitting you", "You're about to disconnect",
   "How do you want me to work?", "Hurry up and pick. You can change it later in the settings.", "I'm on your back.", "I ask what you came to do\nI scold you for stalling\nI yell if you freeze in a pull\nI remind you to take breaks", "Go do your thing, I'll call you.", "Flight landed\nCrafting finished\nSomeone wants you\nSomething is hitting you", "Repairs, full bags and finished quests: I do those in both.",
-  "Sounds", "Scolding", "Reminders", "Alt+Tab: task done", "Alt+Tab: hurry!", "Hit it! (pull)", "Standing around", "Break time", "Repair", "Bags full", "Trainer and quests", "Group, invite, whisper",
-  "Sounds on", "Back to default",
-  "Flag taken", "Raid warning", "Alarm clock", "Loud alarm clock", "Soft clock", "Anvil", "Backpack", "Quest complete", "Map ping", "Jewel done", "Soft notice", "Game sound",
+  "Sounds on", "No idea? Click one", "Others", "Suggestions on login", "Turn in %s", "Turn in %d quests in %s", "Turn in %d quests", "Finish %s", "Raise %s to %d", "See the %s trainer", "Level with rested XP",
 }
 F.enUS = {
   VOO      = { "We're here! Get off the poor beast, it has a life.", "You landed ages ago. Planning to live up there?", "Landed! I paid for one way, so move it." },
@@ -53,6 +48,7 @@ F.enUS = {
   SUSSURRO = { "Someone talked to you. Answer, where are your manners?", "{q} sent you a message. I didn't read it. Yes I did.", "Message from {q}. Ignoring people is ugly." },
   APANHA   = { "Something's hitting you while you stare at your phone. Get back!", "You're getting beaten up! I'm not paying for those repairs.", "Drop that and fight! Ghosts don't do quests." },
   CAINDO   = { "The game's about to throw you out! Move a finger!", "A little longer and they'll show you the door. Move!", "You're about to drop! Give me a jump, just so I can see it." },
+  SUGERE   = { "No ideas, huh? I went through your things. Pick one.", "I snooped in your journal and found work. Pick.", "I made the list for you, lazybones. Just click." },
 }
 
 UI.deDE = {
@@ -60,9 +56,7 @@ UI.deDE = {
   "Flug gelandet", "Herstellung fertig", "Leben und Mana voll", "Gruppe, Warteschlange", "Einladung, Handel", "Flüstern", "Untätig unter Beschuss", "Kurz vorm Rauswurf",
   "Während du weg warst:", "Dein Flug ist gelandet", "Die Herstellung ist fertig", "Du bist ausgeruht", "Deine Gruppe ruft", "Eine Anfrage wartet", "%s hat dir geflüstert", "Etwas schlägt auf dich ein", "Du fliegst gleich raus",
   "Wie soll ich arbeiten?", "Entscheid dich endlich. Ändern geht später in den Einstellungen.", "Ich sitze dir im Nacken.", "Ich frage, was du vorhast\nIch schimpfe beim Trödeln\nIch brülle, wenn du erstarrst\nIch erinnere an Pausen", "Mach dein Ding, ich rufe dich.", "Flug gelandet\nHerstellung fertig\nJemand will was von dir\nEtwas schlägt auf dich ein", "Reparieren, volle Taschen, fertige Quests: mache ich in beiden.",
-  "Töne", "Schimpfen", "Erinnerungen", "Alt+Tab: fertig", "Alt+Tab: schnell!", "Hau drauf! (Pull)", "Herumstehen", "Zeit für Pause", "Reparieren", "Taschen voll", "Lehrer und Quests", "Gruppe, Einladung, Flüstern",
-  "Töne an", "Standard",
-  "Flagge geholt", "Schlachtzugswarnung", "Wecker", "Lauter Wecker", "Leise Uhr", "Amboss", "Rucksack", "Quest fertig", "Kartensignal", "Juwel fertig", "Leiser Hinweis", "Spielton",
+  "Töne an", "Keine Idee? Klick eins an", "Andere", "Vorschläge beim Einloggen", "%s abgeben", "%d Quests abgeben in %s", "%d Quests abgeben", "%s abschließen", "%s auf %d bringen", "Lehrer aufsuchen: %s", "Mit Erholungsbonus leveln",
 }
 F.deDE = {
   VOO      = { "Angekommen! Runter von dem Vieh, das hat auch noch was vor.", "Du bist längst gelandet. Willst du da oben einziehen?", "Gelandet! Ich hab nur die Hinfahrt bezahlt, also los." },
@@ -73,6 +67,7 @@ F.deDE = {
   SUSSURRO = { "Jemand redet mit dir. Antworte, du Flegel!", "{q} hat dir geschrieben. Ich hab's nicht gelesen. Doch, hab ich.", "Nachricht von {q}. Leute ignorieren gehört sich nicht." },
   APANHA   = { "Da haut dich was, und du glotzt aufs Handy. Zurück!", "Du kriegst Prügel! Die Reparatur zahl ich nicht.", "Leg das weg und kämpfe! Geister machen keine Quests." },
   CAINDO   = { "Das Spiel wirft dich gleich raus! Beweg einen Finger!", "Noch ein bisschen, und du stehst vor der Tür. Los!", "Gleich bist du weg! Hüpf mal, damit ich's sehe." },
+  SUGERE   = { "Keine Idee, was? Ich hab deine Sachen durchgesehen. Such dir was aus.", "Ich hab in deinem Tagebuch geschnüffelt und Arbeit gefunden. Wähl!", "Ich hab dir die Liste schon gemacht, Faulpelz. Nur noch klicken." },
 }
 
 UI.frFR = {
@@ -80,9 +75,7 @@ UI.frFR = {
   "Vol arrivé", "Fabrication finie", "Vie et mana pleines", "Groupe, file, appel", "Invitation, échange", "Chuchotement", "Frappé sans réagir", "Bientôt déconnecté",
   "Pendant ta balade :", "Ton vol est arrivé", "La fabrication est finie", "Tu es bien reposé", "Ton groupe t'appelle", "Une demande t'attend", "%s t'a chuchoté", "On te tape dessus", "Tu vas être déconnecté",
   "Comment veux-tu que je travaille ?", "Allez, choisis. Tu pourras changer dans les réglages.", "Je suis sur ton dos.", "Je demande ton programme\nJe gronde si tu traînes\nJe crie si tu te figes\nJe rappelle les pauses", "Fais ta vie, je t'appelle.", "Vol arrivé\nFabrication finie\nOn te demande\nOn te tape dessus", "Réparations, sacs pleins, quêtes finies : je préviens dans les deux.",
-  "Sons", "Gronder", "Rappels", "Alt+Tab : c'est fini", "Alt+Tab : vite !", "Tape ! (pull)", "Tu traînes", "Heure de la pause", "Réparer", "Sacs pleins", "Maître et quêtes", "Groupe, invitation, message",
-  "Sons activés", "Par défaut",
-  "Drapeau pris", "Alerte de raid", "Réveil", "Réveil fort", "Horloge douce", "Enclume", "Sac à dos", "Quête finie", "Signal de carte", "Joyau fini", "Signal doux", "Son du jeu",
+  "Sons activés", "Pas d'idée ? Clique", "Autres", "Suggestions à la connexion", "Rendre %s", "Rendre %d quêtes à %s", "Rendre %d quêtes", "Finir %s", "Monter %s à %d", "Voir le maître : %s", "Monter avec l'XP de repos",
 }
 F.frFR = {
   VOO      = { "On est arrivés ! Descends, cette pauvre bête a une vie.", "Tu as atterri depuis longtemps. Tu comptes habiter là-haut ?", "Atterri ! J'ai payé un aller simple, alors file." },
@@ -93,6 +86,7 @@ F.frFR = {
   SUSSURRO = { "On te parle. Réponds, malpoli !", "{q} t'a écrit. Je n'ai pas lu. Bon, si.", "Un message de {q}. Ignorer les gens, c'est vilain." },
   APANHA   = { "On te tape dessus et tu regardes ton téléphone. Reviens !", "Tu prends une raclée ! Je ne paie pas les réparations.", "Lâche ça et bats-toi ! Les fantômes ne font pas de quêtes." },
   CAINDO   = { "Le jeu va te mettre dehors ! Bouge un doigt !", "Encore un peu et on te montre la porte. Allez !", "Tu vas décrocher ! Fais un saut, que je voie ça." },
+  SUGERE   = { "Pas d'idée, hein ? J'ai fouillé tes affaires. Choisis.", "J'ai lu ton journal et j'y ai trouvé du travail. Choisis.", "J'ai fait la liste pour toi, fainéant. Tu n'as qu'à cliquer." },
 }
 
 UI.esES = {
@@ -100,9 +94,7 @@ UI.esES = {
   "Vuelo terminado", "Fabricación lista", "Vida y maná llenos", "Grupo, cola o lista", "Invitación o comercio", "Susurro", "Me pegan y estoy parado", "A punto de caer",
   "Mientras paseabas:", "Tu vuelo ha llegado", "La fabricación terminó", "Ya has descansado", "Te llama tu grupo", "Hay una solicitud", "%s te ha susurrado", "Algo te está pegando", "Te van a desconectar",
   "¿Cómo quieres que trabaje?", "Elige ya. Luego puedes cambiarlo en los ajustes.", "Me tienes encima.", "Pregunto a qué has venido\nTe riño si te entretienes\nGrito si te quedas parado\nTe recuerdo los descansos", "Ve a lo tuyo, yo te llamo.", "Vuelo terminado\nFabricación lista\nAlguien te busca\nAlgo te está pegando", "Reparar, bolsas llenas y misiones listas: aviso en los dos.",
-  "Sonidos", "Regañina", "Recordatorios", "Alt+Tab: terminado", "Alt+Tab: ¡corre!", "¡Pega! (pull)", "Perdiendo el tiempo", "Hora de descansar", "Reparar", "Bolsas llenas", "Instructor y misiones", "Grupo, invitación, susurro",
-  "Sonidos activados", "Por defecto",
-  "Bandera tomada", "Aviso de banda", "Despertador", "Despertador fuerte", "Reloj suave", "Yunque", "Mochila", "Misión completa", "Señal del mapa", "Joya lista", "Aviso suave", "Sonido del juego",
+  "Sonidos activados", "¿Sin ideas? Haz clic", "Otras", "Sugerencias al entrar", "Entregar %s", "Entregar %d misiones en %s", "Entregar %d misiones", "Terminar %s", "Subir %s hasta %d", "Ver al instructor de %s", "Subir con XP de descanso",
 }
 F.esES = {
   VOO      = { "¡Ya llegamos! Baja, que el bicho tiene cosas que hacer.", "Aterrizaste hace rato. ¿Piensas vivir ahí arriba?", "¡En tierra! Pagué solo la ida, así que andando." },
@@ -113,6 +105,7 @@ F.esES = {
   SUSSURRO = { "Te están hablando. ¡Contesta, maleducado!", "{q} te ha escrito. No lo he leído. Bueno, sí.", "Mensaje de {q}. Ignorar a la gente está muy feo." },
   APANHA   = { "Te están pegando y tú con el móvil. ¡Vuelve!", "¡Menuda paliza! Esa reparación no la pago yo.", "¡Suelta eso y pelea! Los fantasmas no hacen misiones." },
   CAINDO   = { "¡El juego te va a echar! ¡Mueve un dedo!", "Un poco más y te ponen en la calle. ¡Venga!", "¡Que te caes! Da un salto, que yo lo vea." },
+  SUGERE   = { "Sin ideas, ¿eh? Ya miré tus cosas. Elige una.", "Cotilleé tu diario y encontré trabajo. Elige.", "Ya te hice la lista, vago. Solo tienes que hacer clic." },
 }
 
 UI.ruRU = {
@@ -120,9 +113,7 @@ UI.ruRU = {
   "Полёт окончен", "Изготовление окончено", "Здоровье и мана полны", "Группа или очередь", "Приглашение, обмен", "Шёпот", "Бьют, а я стою", "Скоро отключит",
   "Пока ты гулял:", "Полёт окончен", "Изготовление окончено", "Ты отдохнул", "Тебя зовёт группа", "На экране запрос", "Тебе шепчет %s", "Тебя кто-то бьёт", "Тебя сейчас отключит",
   "Как мне работать?", "Выбирай живее. Потом можно сменить в настройках.", "Я стою у тебя над душой.", "Спрашиваю о планах\nРугаю, если тянешь время\nКричу, если застыл в бою\nНапоминаю о перерывах", "Иди по делам, я позову.", "Полёт окончен\nИзготовление окончено\nТебя зовут\nТебя бьют", "Ремонт, полные сумки и готовые задания: напомню в обоих.",
-  "Звуки", "Ругань", "Напоминания", "Alt+Tab: готово", "Alt+Tab: бегом!", "Бей! (пулл)", "Стоишь без дела", "Пора отдохнуть", "Ремонт", "Сумки полны", "Учитель и задания", "Группа, запрос, шёпот",
-  "Звуки включены", "По умолчанию",
-  "Флаг взят", "Объявление рейду", "Будильник", "Громкий будильник", "Тихие часы", "Наковальня", "Рюкзак", "Задание готово", "Метка на карте", "Камень готов", "Тихий сигнал", "Звук игры",
+  "Звуки включены", "Нет идей? Выбирай", "Другие", "Советы при входе", "Сдать: %s", "Сдать задания: %d (%s)", "Сдать задания: %d", "Закончить: %s", "Прокачать: %s до %d", "К учителю: %s", "Качаться с бонусом отдыха",
 }
 F.ruRU = {
   VOO      = { "Прилетели! Слезай, у зверюги свои дела.", "Давно приземлились. Ты там жить собрался?", "Сели! Я платила в один конец, шевелись." },
@@ -133,6 +124,7 @@ F.ruRU = {
   SUSSURRO = { "С тобой говорят. Ответь, невежа!", "{q} пишет тебе. Я не читала. Ладно, читала.", "Письмо от {q}. Молчать в ответ некрасиво." },
   APANHA   = { "Тебя бьют, а ты в телефоне. Вернись!", "Тебя колотят! За ремонт я платить не буду.", "Бросай всё и дерись! Призраки задания не делают." },
   CAINDO   = { "Игра тебя сейчас выгонит! Шевельни пальцем!", "Ещё чуть-чуть, и выставят за дверь. Живо!", "Сейчас вылетишь! Подпрыгни, чтоб я видела." },
+  SUGERE   = { "Нет идей, да? Я порылась в твоих вещах. Выбирай.", "Заглянула в твой журнал и нашла работу. Выбирай!", "Я уже составила список за тебя, лентяй. Просто щёлкни." },
 }
 
 UI.zhCN = {
@@ -140,9 +132,7 @@ UI.zhCN = {
   "飞行到达", "制造完成", "生命和法力已满", "队伍、排队、就位确认", "邀请、召唤或交易", "密语", "站着挨打", "即将掉线",
   "你溜达的时候：", "飞行到达了", "制造完成了", "你休息好了", "队伍在叫你", "屏幕上有请求", "%s密语了你", "有东西在打你", "你快要掉线了",
   "你想让我怎么干活？", "快选。以后可以在设置里改。", "我紧紧盯着你。", "问你来干什么\n磨蹭就骂你\n拉怪发呆就吼你\n提醒你休息", "忙你的去，有事我叫你。", "飞行到达\n制造完成\n有人找你\n有东西在打你", "修理、背包满和任务完成：两种模式都会提醒。",
-  "声音", "训话", "提醒", "Alt+Tab：完成了", "Alt+Tab：快跑！", "快打！（拉怪）", "站着发呆", "休息时间", "修理", "背包已满", "训练师和任务", "队伍、邀请、密语",
-  "开启声音", "恢复默认",
-  "旗帜被夺", "团队警告", "闹钟", "响亮闹钟", "轻柔钟声", "铁砧", "背包", "任务完成", "地图信号", "珠宝完成", "轻声提示", "游戏自带",
+  "开启声音", "没主意？点一个", "换一批", "登录时给建议", "交任务：%s", "交%d个任务（%s）", "交%d个任务", "完成：%s", "把%s练到%d", "去找%s训练师", "趁双倍经验升级",
 }
 F.zhCN = {
   VOO      = { "到了！快下来，人家坐骑也有事要忙。", "早就落地了，你打算住在上面？", "落地了！我只买了单程票，快走。" },
@@ -153,6 +143,7 @@ F.zhCN = {
   SUSSURRO = { "有人跟你说话，快回，没礼貌！", "{q}给你发了消息。我没看。好吧，我看了。", "{q}有话找你。不理人可不好看。" },
   APANHA   = { "有东西在打你，你还在玩手机。快回来！", "你在挨揍！修理费我可不出。", "放下那个，快打！鬼魂可做不了任务。" },
   CAINDO   = { "游戏要把你踢出去了！动动手指！", "再等会儿就要请你出门了，快！", "要掉线了！跳一下给我看看。" },
+  SUGERE   = { "没主意吧？我翻过你的东西了，挑一个。", "我偷看了你的日志，活儿多着呢。挑吧。", "清单都替你列好了，懒骨头，点一下就行。" },
 }
 
 UI.zhTW = {
@@ -160,9 +151,7 @@ UI.zhTW = {
   "飛行抵達", "製造完成", "生命和法力已滿", "隊伍、排隊、準備確認", "邀請、召喚或交易", "密語", "站著挨打", "即將斷線",
   "你閒晃的時候：", "飛行抵達了", "製造完成了", "你休息好了", "隊伍在叫你", "畫面上有請求", "%s密語了你", "有東西在打你", "你快要斷線了",
   "你想讓我怎麼做事？", "快選。之後可以在設定裡改。", "我緊緊盯著你。", "問你來做什麼\n拖拉就罵你\n開怪發呆就吼你\n提醒你休息", "忙你的去，有事我叫你。", "飛行抵達\n製造完成\n有人找你\n有東西在打你", "修理、背包滿和任務完成：兩種模式都會提醒。",
-  "音效", "訓話", "提醒", "Alt+Tab：完成了", "Alt+Tab：快跑！", "快打！（開怪）", "站著發呆", "休息時間", "修理", "背包已滿", "訓練師和任務", "隊伍、邀請、密語",
-  "開啟音效", "恢復預設",
-  "旗幟被奪", "團隊警告", "鬧鐘", "響亮鬧鐘", "輕柔鐘聲", "鐵砧", "背包", "任務完成", "地圖信號", "珠寶完成", "輕聲提示", "遊戲內建",
+  "開啟音效", "沒主意？點一個", "換一批", "登入時給建議", "交任務：%s", "交%d個任務（%s）", "交%d個任務", "完成：%s", "把%s練到%d", "去找%s訓練師", "趁休息加成升級",
 }
 F.zhTW = {
   VOO      = { "到了！快下來，人家坐騎也有事要忙。", "早就落地了，你打算住在上面？", "落地了！我只買了單程票，快走。" },
@@ -173,6 +162,7 @@ F.zhTW = {
   SUSSURRO = { "有人跟你說話，快回，沒禮貌！", "{q}傳了訊息給你。我沒看。好吧，我看了。", "{q}有話找你。不理人可不好看。" },
   APANHA   = { "有東西在打你，你還在滑手機。快回來！", "你在挨揍！修理費我可不出。", "放下那個，快打！鬼魂可做不了任務。" },
   CAINDO   = { "遊戲要把你踢出去了！動動手指！", "再等一下就要請你出門了，快！", "要斷線了！跳一下給我看看。" },
+  SUGERE   = { "沒主意吧？我翻過你的東西了，挑一個。", "我偷看了你的日誌，活兒多著呢。挑吧。", "清單都替你列好了，懶骨頭，點一下就行。" },
 }
 
 UI.koKR = {
@@ -180,9 +170,7 @@ UI.koKR = {
   "비행 도착", "제작 완료", "생명력과 마나 가득", "파티, 대기열, 준비", "초대, 소환, 거래", "귓속말", "가만히 맞는 중", "곧 접속 종료",
   "딴짓하는 동안:", "비행이 끝났어", "제작이 끝났어", "다 쉬었어", "파티가 불러", "화면에 요청이 있어", "%s 님의 귓속말", "누가 널 때려", "곧 접속이 끊겨",
   "내가 어떻게 일할까?", "빨리 골라. 나중에 설정에서 바꿀 수 있어.", "네 옆에 딱 붙어 있을게.", "뭐 하러 왔는지 물어봐\n늑장 부리면 혼내\n전투 중 멈추면 소리쳐\n쉬는 시간 알려줘", "볼일 봐, 내가 부를게.", "비행 도착\n제작 완료\n누가 널 찾아\n누가 널 때려", "수리, 가득 찬 가방, 완료 퀘스트는 둘 다 알려줘.",
-  "소리", "잔소리", "알림", "Alt+Tab: 끝났어", "Alt+Tab: 뛰어!", "때려! (전투)", "멍하니 서 있기", "쉬는 시간", "수리", "가방 가득", "상급자와 퀘스트", "파티, 초대, 귓속말",
-  "소리 켜기", "기본값으로",
-  "깃발 획득", "공격대 경보", "자명종", "큰 자명종", "부드러운 시계", "모루", "배낭", "퀘스트 완료", "지도 신호", "보석 완성", "약한 알림", "게임 소리",
+  "소리 켜기", "생각 안 나? 하나 골라", "다른 것", "접속할 때 추천", "퀘스트 보고: %s", "퀘스트 %d개 보고 (%s)", "퀘스트 %d개 보고", "마무리: %s", "%s %d까지 올리기", "전문 기술 상급자 찾기: %s", "휴식 경험치로 레벨 올리기",
 }
 F.koKR = {
   VOO      = { "다 왔다! 내려, 그 녀석도 할 일이 있어.", "착륙한 지가 언젠데. 거기서 살 거야?", "도착! 편도 요금만 냈으니까 얼른 움직여." },
@@ -193,6 +181,7 @@ F.koKR = {
   SUSSURRO = { "누가 말 걸잖아. 대답해, 버릇없기는!", "{q}한테 메시지 왔어. 난 안 읽었어. 아니, 읽었어.", "{q}의 전언이야. 무시하는 건 보기 안 좋아." },
   APANHA   = { "누가 널 때리는데 휴대폰만 보고 있어. 돌아와!", "얻어맞고 있잖아! 수리비는 내가 안 내.", "그거 놓고 싸워! 유령은 퀘스트 못 해." },
   CAINDO   = { "게임이 널 쫓아내기 직전이야! 손가락 좀 움직여!", "조금만 더 있으면 문밖이야. 어서!", "곧 끊긴다! 한 번 뛰어봐, 내가 보게." },
+  SUGERE   = { "생각이 안 나지? 네 물건 좀 뒤져 봤다. 하나 골라.", "네 일지를 훔쳐봤더니 할 일이 쌓였더라. 골라.", "목록은 내가 다 써 놨다, 게으름뱅이. 누르기만 해." },
 }
 
 UI.itIT = {
@@ -200,9 +189,7 @@ UI.itIT = {
   "Volo arrivato", "Creazione finita", "Vita e mana pieni", "Gruppo, coda, appello", "Invito o scambio", "Sussurro", "Colpito e fermo", "Quasi disconnesso",
   "Mentre eri a spasso:", "Il volo è arrivato", "La creazione è finita", "Hai riposato", "Il gruppo ti chiama", "C'è una richiesta", "%s ti ha sussurrato", "Qualcosa ti colpisce", "Stai per cadere",
   "Come vuoi che lavori?", "Scegli, su. Puoi cambiare dopo nelle impostazioni.", "Ti sto col fiato sul collo.", "Chiedo che sei venuto a fare\nTi sgrido se perdi tempo\nUrlo se ti blocchi\nTi ricordo le pause", "Fai le tue cose, ti chiamo io.", "Volo arrivato\nCreazione finita\nQualcuno ti cerca\nQualcosa ti colpisce", "Riparazioni, borse piene e missioni pronte: avviso in entrambe.",
-  "Suoni", "Sgridate", "Promemoria", "Alt+Tab: finito", "Alt+Tab: corri!", "Colpisci! (pull)", "Fermo a perder tempo", "Ora della pausa", "Riparare", "Borse piene", "Istruttore e missioni", "Gruppo, invito, sussurro",
-  "Suoni attivi", "Predefiniti",
-  "Bandiera presa", "Avviso incursione", "Sveglia", "Sveglia forte", "Orologio lieve", "Incudine", "Zaino", "Missione finita", "Segnale mappa", "Gioiello pronto", "Avviso lieve", "Suono del gioco",
+  "Suoni attivi", "Nessuna idea? Clicca", "Altri", "Suggerimenti all'accesso", "Consegna %s", "Consegna %d missioni a %s", "Consegna %d missioni", "Finisci %s", "Porta %s a %d", "Vai dall'istruttore: %s", "Sali con l'esperienza da riposo",
 }
 F.itIT = {
   VOO      = { "Arrivati! Scendi, quella bestia ha da fare.", "Sei atterrato da un pezzo. Vuoi vivere lassù?", "Atterrato! Ho pagato solo l'andata, muoviti." },
@@ -213,6 +200,7 @@ F.itIT = {
   SUSSURRO = { "Ti stanno parlando. Rispondi, maleducato!", "{q} ti ha scritto. Non l'ho letto. E va bene, sì.", "Messaggio di {q}. Ignorare la gente è brutto." },
   APANHA   = { "Ti stanno picchiando e tu col telefono. Torna!", "Le stai prendendo! Quella riparazione non la pago io.", "Molla tutto e combatti! I fantasmi non fanno missioni." },
   CAINDO   = { "Il gioco ti sta per buttare fuori! Muovi un dito!", "Ancora un po' e ti mostrano la porta. Dai!", "Stai per cadere! Fai un salto, che lo veda." },
+  SUGERE   = { "Nessuna idea, eh? Ho frugato tra le tue cose. Scegline una.", "Ho sbirciato nel tuo diario e ho trovato lavoro. Scegli.", "La lista te l'ho già fatta io, pigrone. Basta un clic." },
 }
 UI.esMX, F.esMX = UI.esES, F.esES
 

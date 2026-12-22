@@ -22,6 +22,7 @@ local PADRAO = {
   atVoo = true, atFabrica = true, atVida = true, atGrupo = true, atConvite = true, atSussurro = true, atApanha = true, atCaindo = true,
   atPiscar = true, atFicar = true, atQuests = true, atSeg = 5,
   sonsOn = true,
+  sugOn = true,          -- sugestões do que fazer ao entrar
   questRaio   = 0.035,   -- distância (no mapa da zona) pra avisar de quest pronta
 }
 
@@ -230,7 +231,7 @@ end
 -- Som
 ---------------------------------------------------------------------------
 local function tocarAlarme()
-  ns.tocar("pull")
+  ns.tocar(true)
 end
 
 ---------------------------------------------------------------------------
@@ -377,6 +378,8 @@ do
     y = math.max(20 * k, math.min(y, H - alt - 12 * k))
     local x = w / 2 + vao
     if it.tut then y = math.min(h * 0.99, H - alt - 8 * k) end
+    -- a lista abre embaixo do balão: ele sobe se ela não couber
+    if it.login then y = math.max(y, math.min(GoblinNannyEditor:GetHeight() + 18, H - alt - 12 * k)) end
     balao:ClearAllPoints()
     if it.tut then
       balao:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 12 * k, y)
@@ -413,13 +416,14 @@ do
 
   local function comecar(it)
     baba.atual, baba.t, baba.saindo = it, 0, nil
-    f:SetFrameStrata(it.pull and "FULLSCREEN_DIALOG" or "HIGH")
+    -- as pequenas passam por cima das janelas do addon; as grandes ficam atrás delas
+    f:SetFrameStrata(it.pull and "FULLSCREEN_DIALOG" or it.grande and "HIGH" or "FULLSCREEN")
     montar(it)
     balao:EnableMouse((it.dur or it.fixo) and true or false)
     f:SetAlpha(0)
     posicionar(baba.base)
     f:Show()
-    if it.som then ns.tocar(it.som) end -- na vez dela, não quando entra na fila
+    if it.som then ns.tocar() end -- na vez dela, não quando entra na fila
   end
 
   local function proximo()
@@ -454,7 +458,11 @@ do
       if baba.t >= it.dur then baba.sair() end
     end
   end)
-  balao:SetScript("OnClick", function() baba.sair() end)
+  balao:SetScript("OnClick", function()
+    local fazer = baba.atual and not baba.saindo and baba.atual.aoClicar
+    baba.sair()
+    if fazer then fazer() end
+  end)
 
   local function por(it)
     it.quando = GetTime()
@@ -464,9 +472,6 @@ do
       comecar(it)
     end
   end
-
-  local SOM_DE = { REPARO = "reparo", TRAINER = "quest", BOLSA = "bolsa", CHEIA = "bolsa", PAUSA = "pausa",
-    QUEST = "quest", QUESTS = "quest", LONGE = "quest", LONGES = "quest" }
 
   -- Recado do modo Alt+Tab: fica na tela até o jogador se mexer. Não passa por cima do tutorial nem da entrada
   function baba.recado(it)
@@ -481,7 +486,7 @@ do
     if chat then msg(chat) end
     if baba.combate then return end
     por({ fala = sortear(chave, d or {}), pose = pose, grande = grande, dur = grande and 7 or 6,
-      som = SOM_DE[chave] or "parado" })
+      som = true })
   end
 
   -- Alarme de pull: passa na frente de tudo e só sai quando o jogador agir
@@ -492,8 +497,8 @@ do
   end
 
   -- Pergunta os objetivos ao entrar; fica até o editor fechar
-  function baba.login()
-    comecar({ fala = sortear("LOGIN", {}), pose = "entrada", grande = true, login = true })
+  function baba.login(comSugestao)
+    comecar({ fala = sortear(comSugestao and "SUGERE" or "LOGIN", {}), pose = "entrada", grande = true, login = true })
   end
 
   -- Um passo do tutorial; entre passos ela só troca a fala, sem piscar
@@ -916,17 +921,18 @@ ePlanos:SetWidth(math.min(182, math.max(110, math.ceil(ePlanos.txt:GetStringWidt
 
 local function abrirEditor(entrada)
   editor:ClearAllPoints()
+  for i, c in ipairs(campos) do
+    local it = db.itens and db.itens[i]
+    c:SetText(it and it.t or "")
+  end
+  local sugeriu = ns.sug.preparar(entrada) -- também acerta a altura da janela
   if entrada and not baba.combate then
-    baba.login()
+    baba.login(sugeriu)
     local canto = db.lado == "R" and "TOPRIGHT" or "TOPLEFT"
     editor:SetClampedToScreen(true)
     editor:SetPoint(canto, UIParent, "BOTTOMLEFT", baba.balaoX, baba.balaoY - 10)
   else
     editor:SetPoint("CENTER", 0, 120)
-  end
-  for i, c in ipairs(campos) do
-    local it = db.itens and db.itens[i]
-    c:SetText(it and it.t or "")
   end
   editor:Show()
   local alvo = campos[1]
@@ -1008,10 +1014,9 @@ do
     abas[i] = b
   end
   aba(1, L.CFG_TITLE, function() janelas.mostrar("config") end)
-  aba(2, L.SND_TITLE, function() janelas.mostrar("sons") end)
-  aba(3, L.PLANS_TITLE, function() janelas.mostrar("planos") end)
-  aba(4, L.LIST_TITLE, function() f:Hide(); janelas.abrirLista() end)
-  aba(5, L.TUT_TITLE, function() f:Hide(); janelas.tutorial() end)
+  aba(2, L.PLANS_TITLE, function() janelas.mostrar("planos") end)
+  aba(3, L.LIST_TITLE, function() f:Hide(); janelas.abrirLista() end)
+  aba(4, L.TUT_TITLE, function() f:Hide(); janelas.tutorial() end)
   local bTeste = botao(menu, 222, 48, L.BTN_TEST, "latao", function() janelas.testar() end)
   bTeste:SetPoint("BOTTOMLEFT", 25, 14)
 
@@ -1029,7 +1034,7 @@ do
     modos[m[1]] = b
   end
 
-  for n, nome in pairs({ config = "GoblinNannyConfig", planos = "GoblinNannyPlans", alttab = "GoblinNannyAltTab", sons = "GoblinNannySounds" }) do
+  for n, nome in pairs({ config = "GoblinNannyConfig", planos = "GoblinNannyPlans", alttab = "GoblinNannyAltTab" }) do
     local pg = CreateFrame("Frame", nome, f)
     pg:SetPoint("TOPLEFT", folha)
     pg:SetPoint("BOTTOMRIGHT", folha)
@@ -1041,8 +1046,7 @@ do
   local PAGINA = {
     config = { L.CFG_TITLE, 1, "regulando", { "almotolia", 120, 108, "BOTTOMLEFT", "TOPLEFT", 720, -5 } },
     alttab = { L.CFG_TITLE, 1, "viajando", { "almotolia", 120, 108, "BOTTOMLEFT", "TOPLEFT", 620, -5 } },
-    sons   = { L.SND_TITLE, 2, "chamando", { "almotolia", 120, 108, "BOTTOMLEFT", "TOPLEFT", 720, -5 } },
-    planos = { L.PLANS_TITLE, 3, "anotando", { "moedas", 128, 100, "BOTTOMRIGHT", "BOTTOMRIGHT", -34, 26 } },
+    planos = { L.PLANS_TITLE, 2, "anotando", { "moedas", 128, 100, "BOTTOMRIGHT", "BOTTOMRIGHT", -34, 26 } },
   }
   -- cada modo tem a sua página de configurações; o tutorial sempre mostra a do Foco
   local function pagina(n)
@@ -1230,7 +1234,7 @@ end
 -- Página: configurações
 ---------------------------------------------------------------------------
 do
-  local rab = arte(paginas.config, "rabisco", 372, 166, "BACKGROUND", 1)
+  local rab = arte(paginas.config, "rabisco", 291, 130, "BACKGROUND", 1)
   rab:SetPoint("BOTTOMRIGHT", -14, 24)
   rab:SetAlpha(0.5)
   -- peças de uma página de ajustes; o modo Alt+Tab monta a dele com as mesmas
@@ -1326,14 +1330,15 @@ do
     { 412, -22, L.GRP_NANNY, {
       { L.CFG_SIZE, op, "tamanho", { 1, 2, 3 }, { L.SIZE_1, L.SIZE_2, L.SIZE_3 } },
       { L.CFG_SIDE, op, "lado", { "L", "R" }, { L.SIDE_L, L.SIDE_R } },
-      { L.CFG_BREAK, num, "pausaMin", 15, 15, 600, true, "min" } } },
+      { L.SND_ON, liga, "sonsOn" } } },
     { 26, -216, L.GRP_IDLE, {
       { L.CFG_CITY, num, "cidadeMin", 1, 1, 120, true, "min" }, { L.CFG_WINDOW, num, "janelaMin", 1, 1, 60, true, "min" },
       { L.CFG_AUCTION, num, "leilaoMin", 1, 1, 60, true, "min" }, { L.CFG_CRAFT, num, "profMin", 1, 1, 60, true, "min" },
       { L.CFG_QUEUE, num, "filaMin", 1, 1, 120, true, "min" }, { L.CFG_IDLE, num, "desvioMin", 1, 1, 120, true, "min" } } },
     { 412, -216, L.GRP_FORGET, {
       { L.CFG_QUEST, num, "questMin", 5, 5, 240, true, "min" }, { L.CFG_REPAIR, num, "reparoPct", 5, 0, 100, false, "%" },
-      { L.CFG_BAG, num, "bolsaMin", 1, 0, 40, false, "" } } },
+      { L.CFG_BAG, num, "bolsaMin", 1, 0, 40, false, "" }, { L.CFG_BREAK, num, "pausaMin", 15, 15, 600, true, "min" },
+      { L.SUG_ON, liga, "sugOn" } } },
   }
   for _, g in ipairs(GRUPOS) do
     local x, y = g[1], g[2]
@@ -1502,6 +1507,7 @@ do
       ir(painel, 0.45, 0.4)
       clicar(L.DEMO_RIGHT, function()
         for _, c in ipairs(campos) do c:SetText(""); c:ClearFocus() end
+        ns.sug.esconder()
         editor:Show()
         aoLado(editor)
         contornar(editor)
@@ -1830,16 +1836,17 @@ local function questsDoLog()
   end
   for i = 1, n do
     if GetQuestLogTitle then
-      local titulo, _, _, cabecalho, fechado, completa, _, id = GetQuestLogTitle(i)
+      local titulo, nivel, grupo, cabecalho, fechado, completa, _, id = GetQuestLogTitle(i)
       if cabecalho and fechado then recolhido = true end
       if titulo and not cabecalho then
-        table.insert(lista, { i = i, id = id or titulo, titulo = titulo, completa = (completa == 1 or completa == true) })
+        table.insert(lista, { i = i, id = id or titulo, titulo = titulo, completa = (completa == 1 or completa == true), nivel = nivel, grupo = grupo })
       end
     elseif C_QuestLog and C_QuestLog.GetInfo then
       local info = C_QuestLog.GetInfo(i)
       if info and info.isHeader and info.isCollapsed then recolhido = true end
       if info and not info.isHeader and not info.isHidden then
-        table.insert(lista, { i = i, id = info.questID, titulo = info.title, completa = C_QuestLog.IsComplete(info.questID) })
+        table.insert(lista, { i = i, id = info.questID, titulo = info.title, completa = C_QuestLog.IsComplete(info.questID),
+          nivel = info.difficultyLevel or info.level, grupo = info.suggestedGroup })
       end
     end
   end
@@ -2596,7 +2603,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     cdb.planos = cdb.planos or {}
     baba.devolver()
     for k, v in pairs(PADRAO) do if db[k] == nil then db[k] = v end end
-    db.sons = db.sons or {}
+    db.sons = nil -- 1.3 tinha um som por função
     if db.versao and not db.modo then db.modo = "foco" end -- quem já usava continua no modo de sempre
     if (db.versao or 0) < 3 then db.pullSeg = 3 end
     -- v5: a mensagem padrão virou frases sorteadas; só fica a que o jogador escreveu
@@ -2626,7 +2633,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
       local function receber()
         if emCombate then C_Timer.After(5, receber); return end
         if not db.modo then janelas.escolherModo(); return end
-        if db.modo == "alttab" then return end
+        if db.modo == "alttab" then ns.sug.recado(); return end
         if db.ocultarBoasVindas then abrirEditor(true) else abrirBoasVindas() end
       end
       C_Timer.After(3, receber)
@@ -2717,7 +2724,6 @@ local function ajuda()
   print("  /nanny  - " .. L.CFG_TITLE)
   print("  /nanny " .. L.CMD_PLANS .. "  - " .. L.PLANS_TITLE)
   print("  /nanny mode  - " .. L.MODE_FOCUS .. " / " .. L.MODE_ALT)
-  print("  /nanny sounds  - " .. L.SND_TITLE)
   print(L.HELP_OBJ)
   print(L.HELP_INFO)
   print(L.HELP_PULL)
@@ -2751,7 +2757,7 @@ local APELIDOS = {
   goal = "obj", test = "teste", sec = "seg", screen = "tela", city = "cidade",
   repair = "reparo", bag = "bolsa", idle = "desvio", ["break"] = "pausa",
   show = "mostrar", hide = "esconder", plans = "planos", settings = "config", options = "config",
-  mode = "modo", sound = "sons", sounds = "sons", som = "sons",
+  mode = "modo",
   window = "janela", auction = "leilao", craft = "prof", queue = "fila",
 }
 
@@ -2784,8 +2790,6 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     msg(string.format(frase, v))
   elseif cmd == "obj" then
     abrirEditor()
-  elseif cmd == "sons" then
-    if tonumber(resto) then ns.ouvir(tonumber(resto)) else janelas.alternar("sons") end
   elseif cmd == "modo" then
     resto = (resto or ""):lower():gsub("[^%a]", "")
     if resto == "pick" or resto == "escolher" then janelas.escolherModo(); return end -- a tela da primeira vez
@@ -2845,6 +2849,8 @@ ns.ui = {
   COR = COR, TINTA = TINTA, TINTA_SUAVE = TINTA_SUAVE, VINHO = VINHO, AREIA = AREIA, FONTE = FONTE,
   mostrarPainel = mostrarPainel, atualizarPainel = function() atualizarPainel() end,
   abrirBoasVindas = abrirBoasVindas,
+  editor = editor, campos = campos, MAX_ITENS = MAX_ITENS,
+  quests = questsDoLog, ondeEntrega = ondeEntrega, lugar = lugar,
   movendo = function() return movendo end,
   emCombate = function() return emCombate end,
 }

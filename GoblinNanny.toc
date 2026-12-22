@@ -25,3 +25,4 @@ Falas.lua
 TextosAltTab.lua
 GoblinNanny.lua
 AltTab.lua
+Sugestoes.lua

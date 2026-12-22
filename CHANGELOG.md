@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.0 (unreleased)
+- New: **suggestions on login**. The nanny looks at your character and offers up to 3 things to do: quests ready to turn in, started quests of your level, your saved plans, a profession lagging behind or in need of a trainer, and rested XP. One click puts it on today's list, and Others shows more
+- In Alt+Tab mode the suggestions come in a small bubble; click it to open the list
+- New: `/nanny mode pick` reopens the mode choice
+- Changed: one sound for every reminder. The Sounds page is gone, and the sound switch is now in the settings
+- Fix: in Alt+Tab mode, the reminder for a party invite, summon, trade, duel, resurrection, ready check or queue now leaves as soon as you accept or decline
+- Fix: small reminders no longer show up behind the settings window
+
 ## v1.3.0 (2026-12-22)
 - New: **Alt+Tab mode**, for players who do other things while the game is busy. The nanny stops scolding you and calls you back instead: flight landed, crafting finished, health and mana full, group or queue ready, invites, summons, whispers, getting hit while idle, about to be disconnected
 - In Alt+Tab mode she shows up small, stays on screen until you move, groups everything that happened in one bubble, and can flash the WoW icon on the taskbar
