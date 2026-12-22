@@ -16,6 +16,7 @@
 - New: reminder when a profession window is open but nothing is being crafted
 - New: reminder when you have been waiting for a group or queue for a long time
 - The time in town reminder no longer interrupts you while you are crafting
+- Repair reminder now starts below 50% durability instead of 90% (adjustable)
 - Fix: `/nanny test` now keeps the alarm on screen for 3 seconds
 
 ## v1.1

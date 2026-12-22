@@ -46,7 +46,7 @@ LOCALES.ptBR = {
   TIPBOX_PANEL      = "NO PAINEL",
   TIPBOX_PANEL_BODY = "|cffffd100Clique num item|r marca como feito  ·  |cffffd100Botão direito|r edita a lista  ·  |cffffd100Arrastar|r move",
   TIPBOX_CMDS       = "COMANDOS ÚTEIS",
-  TIPBOX_CMDS_BODY  = "|cffffd100/nanny seg 3|r    |cffffd100/nanny cidade 5|r    |cffffd100/nanny pausa 60|r\n|cffffd100/nanny bolsa 4|r    |cffffd100/nanny desvio 3|r    |cffffd100/nanny reparo 90|r",
+  TIPBOX_CMDS_BODY  = "|cffffd100/nanny seg 3|r    |cffffd100/nanny cidade 5|r    |cffffd100/nanny pausa 60|r\n|cffffd100/nanny bolsa 4|r    |cffffd100/nanny desvio 3|r    |cffffd100/nanny reparo 50|r",
   DONT_SHOW         = "Não mostrar de novo",
   BTN_SET_GOALS     = "Definir objetivos",
 
@@ -93,7 +93,7 @@ LOCALES.ptBR = {
 }
 
 -- Linha de comandos em inglês (usada por todos os idiomas exceto ptBR)
-local CMDS_EN = "|cffffd100/nanny sec 3|r    |cffffd100/nanny city 5|r    |cffffd100/nanny break 60|r\n|cffffd100/nanny bag 4|r    |cffffd100/nanny idle 3|r    |cffffd100/nanny repair 90|r"
+local CMDS_EN = "|cffffd100/nanny sec 3|r    |cffffd100/nanny city 5|r    |cffffd100/nanny break 60|r\n|cffffd100/nanny bag 4|r    |cffffd100/nanny idle 3|r    |cffffd100/nanny repair 50|r"
 
 ---------------------------------------------------------------------------
 -- English (enUS / enGB / fallback)

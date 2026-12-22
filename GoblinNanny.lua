@@ -10,7 +10,7 @@ local PADRAO = {
   lado        = "L",     -- lado da tela em que ela aparece
   cidadeMin   = 5,       -- 0 desliga
   pausaMin    = 60,      -- 0 desliga
-  reparoPct   = 90,      -- lembra de reparar se algum item estiver abaixo disso (%)
+  reparoPct   = 50,      -- lembra de reparar se algum item estiver abaixo disso (%)
   bolsaMin    = 4,       -- avisa com esse número de espaços livres ou menos
   desvioMin   = 3,       -- minutos parado no mundo até perguntar; 0 desliga
   janelaMin   = 2,       -- vendedor, trainer, banco ou correio aberto sem mexer; 0 desliga
@@ -2373,7 +2373,8 @@ ev:SetScript("OnEvent", function(_, e, arg1)
         or db.msgPull == "HIT IT!\nSTOP STANDING STILL!") then
       db.msgPull = nil
     end
-    db.versao = 5
+    if (db.versao or 0) < 6 and db.reparoPct == 90 then db.reparoPct = 50 end -- v6: padrão novo
+    db.versao = 6
     if db.objetivo and not db.itens then
       db.itens = { { t = db.objetivo, ok = db.feito or false } }
     end
@@ -2540,7 +2541,7 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     -- mostra um aviso de exemplo (1 a 13), pra ver o visual ou tirar print
     local meta = pendentes()[1] and encurtar(pendentes()[1], 40)
     local D = {
-      { "LOGIN", "entrada", true }, { "REPARO", "cidade", false, 62 }, { "TRAINER", "cidade", false, UnitLevel("player") },
+      { "LOGIN", "entrada", true }, { "REPARO", "cidade", false, 34 }, { "TRAINER", "cidade", false, UnitLevel("player") },
       { "CIDADE", "bracos", true, 5 }, { "JANELA", "bracos", true, 2 }, { "LEILAO", "bracos", true, 5 },
       { "PROF", "bracos", true }, { "FILA", "bracos", true, 10 }, { "MUNDO", "bracos", true, 3 },
       { "QUEST", "quest", false }, { "LONGE", "quest", false }, { "BOLSA", "bolsa", false, 2 }, { "PAUSA", "pausa", false, 60 },
