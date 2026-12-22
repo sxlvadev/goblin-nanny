@@ -15,6 +15,7 @@
 ## Notes-itIT: Obiettivi della sessione, promemoria in città, timer per le pause e allarme per non restare fermo nei pull.
 ## Author: sxlvadev
 ## Version: @project-version@
+## OptionalDeps: QuestieDB
 ## X-Curse-Project-ID: 1888355
 ## SavedVariables: GoblinNannyDB
 ## SavedVariablesPerCharacter: GoblinNannyCharDB

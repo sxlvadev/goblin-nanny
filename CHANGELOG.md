@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.1 (2026-12-21)
+- Fix: quests picked up in one place and turned in at another (like Into the Field) now show the right turn-in place, instead of where you picked them up
+- New: if you have QuestieDB installed, the nanny knows the exact NPC and spot of each turn-in (optional)
+- When the turn-in place is not known, she no longer guesses
+
 ## v1.2 (2026-12-21)
 - New: the nanny now shows up on screen and scolds you herself, in a speech bubble. Giant for the important alerts, small for the rest
 - New: 53 lines with her own personality, picked at random and adapted to all 10 languages

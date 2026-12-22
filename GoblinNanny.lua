@@ -1752,7 +1752,7 @@ local function avisarBolsa(l)
 end
 
 ---------------------------------------------------------------------------
--- Quests prontas perto de onde foram pegas
+-- Quests prontas: onde entregar cada uma
 ---------------------------------------------------------------------------
 local function questsDoLog()
   local lista = {}
@@ -1768,13 +1768,13 @@ local function questsDoLog()
       local titulo, _, _, cabecalho, fechado, completa, _, id = GetQuestLogTitle(i)
       if cabecalho and fechado then recolhido = true end
       if titulo and not cabecalho then
-        table.insert(lista, { id = id or titulo, titulo = titulo, completa = (completa == 1 or completa == true) })
+        table.insert(lista, { i = i, id = id or titulo, titulo = titulo, completa = (completa == 1 or completa == true) })
       end
     elseif C_QuestLog and C_QuestLog.GetInfo then
       local info = C_QuestLog.GetInfo(i)
       if info and info.isHeader and info.isCollapsed then recolhido = true end
       if info and not info.isHeader and not info.isHidden then
-        table.insert(lista, { id = info.questID, titulo = info.title, completa = C_QuestLog.IsComplete(info.questID) })
+        table.insert(lista, { i = i, id = info.questID, titulo = info.title, completa = C_QuestLog.IsComplete(info.questID) })
       end
     end
   end
@@ -1796,6 +1796,7 @@ local avisadoQ = {}      -- último aviso de "é aqui"
 local avisadoLonge = {}  -- último aviso de "é lá em tal lugar"
 local vezesPerto, vezesLonge = {}, {} -- quantas vezes já falou, pra não ser chata
 local estavaPronta, recemProntas = {}, {}
+local entregas = {} -- onde cada quest é entregue (calculado uma vez)
 local avisarRecemProntas -- definida abaixo
 
 -- Guarda onde cada quest nova foi pega; esquece as que saíram do log
@@ -1819,7 +1820,7 @@ local function sincronizarQuests()
   -- Com algum cabeçalho recolhido o log não mostra todas as quests: não apaga nada
   if logPronto and not recolhido then
     for id in pairs(cdb.quests) do
-      if not noLog[id] then cdb.quests[id] = nil; estavaPronta[id] = nil end
+      if not noLog[id] then cdb.quests[id] = nil; estavaPronta[id] = nil; entregas[id] = nil end
     end
   end
   if #recemProntas > 0 then avisarRecemProntas() end
@@ -1853,32 +1854,194 @@ local function pontosNoMapa(m)
   return pontos
 end
 
+-- Nomes de todos os lugares do jogo, no idioma do cliente. Lidos aos poucos depois de entrar no jogo
+local areas, areasProntas = {}, false -- nome -> lista de ids
+local function lerAreas()
+  if next(areas) then return end -- só na primeira entrada; as telas de loading seguintes não repetem
+  if not (C_Map and C_Map.GetAreaInfo) then areasProntas = true; return end
+  local de = 1
+  local function lote()
+    for id = de, de + 999 do
+      local nome = C_Map.GetAreaInfo(id)
+      if type(nome) == "string" and #nome > 3 then
+        areas[nome] = areas[nome] or {}
+        table.insert(areas[nome], id)
+      end
+    end
+    de = de + 1000
+    if de < 19000 then C_Timer.After(0.05, lote) else areasProntas = true end
+  end
+  lote()
+end
+
+-- QuestieDB é opcional: quando o jogador tem, ele sabe o NPC e o ponto exato da entrega
+local banco, idParaMapa, subParaZona
+local function tabelaDoBanco(zdb, campo)
+  local v = zdb and zdb.private and zdb.private[campo]
+  if type(v) == "string" then local f = loadstring(v); v = f and f() end
+  return type(v) == "table" and v or {}
+end
+local function abrirBanco()
+  if banco ~= nil then return banco end
+  banco = false
+  pcall(function()
+    local lib = GetLibQuestieDB and GetLibQuestieDB(6, "GoblinNanny", function() end)
+    if not lib then return end
+    local zdb = lib.Support and lib.Support.Get("ZoneDB")
+    idParaMapa, subParaZona = tabelaDoBanco(zdb, "areaIdToUiMapId"), tabelaDoBanco(zdb, "subZoneToParentZone")
+    banco = lib
+  end)
+  return banco
+end
+
+-- Pontos de entrega segundo o QuestieDB: { { area, zona, mapa, x, y, npc }, ... } ou nil
+local function pontosDoBanco(id)
+  local lib = abrirBanco()
+  if not lib or type(id) ~= "number" then return nil end
+  local pts = {}
+  pcall(function()
+    local fim = lib.Quest.finishedBy(id)
+    if not fim then return end
+    for tipo, ent in ipairs({ lib.Npc, lib.Object }) do
+      for _, quem in pairs(fim[tipo] or {}) do
+        for area, lugares in pairs(ent.spawns(quem) or {}) do
+          local zona = C_Map.GetAreaInfo(area)
+          for _, c in pairs(lugares) do
+            if zona then
+              local temXY = c[1] and c[1] >= 0
+              table.insert(pts, { area = area, zona = zona, mapa = idParaMapa[area], npc = ent.name(quem),
+                x = temXY and c[1] / 100 or nil, y = temXY and c[2] / 100 or nil })
+            end
+          end
+        end
+      end
+    end
+  end)
+  return #pts > 0 and pts or nil
+end
+
+local function textoObjetivo(i)
+  if not GetQuestLogQuestText then return nil end
+  local _, texto
+  if SelectQuestLogEntry and GetQuestLogSelection then
+    local antes = GetQuestLogSelection()
+    SelectQuestLogEntry(i)
+    _, texto = GetQuestLogQuestText()
+    SelectQuestLogEntry(antes)
+  else
+    _, texto = GetQuestLogQuestText(i)
+  end
+  return type(texto) == "string" and texto ~= "" and texto or nil
+end
+
+-- O último lugar citado na última frase do objetivo: é ali que as quests dizem pra quem voltar
+local function lugarNoTexto(texto)
+  texto = texto:gsub("%s+$", "")
+  local ini = 1
+  for p in texto:gmatch("[%.!%?]%s+()") do ini = p end
+  for p in texto:gmatch("。%s*()") do if p <= #texto and p > ini then ini = p end end
+  local frase = texto:sub(ini)
+  local melhor, fimMelhor = nil, 0
+  for nome in pairs(areas) do
+    local de = 1
+    while true do
+      local a, b = frase:find(nome, de, true)
+      if not a then break end
+      -- não vale pedaço de palavra ("Farm" em "Farmer")
+      if not frase:sub(a - 1, a - 1):find("%w") and not frase:sub(b + 1, b + 1):find("%w")
+          and (b > fimMelhor or (b == fimMelhor and #nome > #melhor)) then
+        melhor, fimMelhor = nome, b
+      end
+      de = b + 1
+    end
+  end
+  return melhor
+end
+
+local function semObjetivos(q)
+  if GetNumQuestLeaderBoards then return GetNumQuestLeaderBoards(q.i) == 0 end
+  if C_QuestLog and C_QuestLog.GetNumQuestObjectives then return C_QuestLog.GetNumQuestObjectives(q.id) == 0 end
+  return false
+end
+
+-- Onde a quest é entregue. Na ordem: QuestieDB, o lugar citado no texto dela, e por fim onde ela foi pega
+local function entregaDe(q)
+  local e = entregas[q.id]
+  if e then return e end
+  e = { pts = pontosDoBanco(q.id) }
+  local texto = textoObjetivo(q.i)
+  if areasProntas and texto then e.lugar = lugarNoTexto(texto) end
+  local rq = cdb.quests[q.id]
+  if not e.pts then
+    if e.lugar then
+      -- é o mesmo lugar onde foi pega: o ponto guardado serve
+      e.pega = rq and not rq.semLocal and (rq.sub == e.lugar or rq.zona == e.lugar) or false
+    else
+      -- "leve isto a fulano" sem dizer onde: não chuta
+      e.pega = rq and not rq.semLocal and not semObjetivos(q) or false
+    end
+  end
+  if areasProntas and (texto or e.pts) then entregas[q.id] = e end
+  return e
+end
+
 -- "perto", "zona" (mesma zona, mas longe) ou "fora" (outra zona ou lugar desconhecido)
 local function distancia(q, m, x, y, pontos)
-  local rq = cdb.quests[q.id]
-  local pt = pontos[q.id] or (rq and rq.mapa == m and rq.x and rq) or nil
-  if pt and x then
-    if math.sqrt((x - pt.x) ^ 2 + (y - pt.y) ^ 2) < db.questRaio then return "perto" end
-    return "zona"
+  local e, rq = entregaDe(q), cdb.quests[q.id]
+  local function pertoDe(pt) return x and pt.x and math.sqrt((x - pt.x) ^ 2 + (y - pt.y) ^ 2) < db.questRaio end
+  local zona, sub = GetRealZoneText(), GetSubZoneText()
+  if e.pts then
+    local aqui = false
+    for _, pt in ipairs(e.pts) do
+      if pt.mapa == m or pt.zona == zona then
+        if pt.mapa == m and pertoDe(pt) then return "perto" end
+        aqui = true
+      end
+    end
+    return aqui and "zona" or "fora"
   end
-  if not rq or rq.semLocal then return "fora" end
-  local sub = GetSubZoneText()
-  if sub and sub ~= "" and rq.sub == sub and rq.zona == GetRealZoneText() then return "perto" end
-  return rq.zona == GetRealZoneText() and "zona" or "fora"
+  local pt = pontos[q.id] or (e.pega and rq.mapa == m and rq.x and rq) or nil
+  if pt and x then return pertoDe(pt) and "perto" or "zona" end
+  if e.lugar and not e.pega then
+    if sub == e.lugar then return "perto" end
+    return zona == e.lugar and "zona" or "fora"
+  end
+  if not e.pega then return "fora" end
+  if sub and sub ~= "" and rq.sub == sub and rq.zona == zona then return "perto" end
+  return rq.zona == zona and "zona" or "fora"
+end
+
+-- Zona e subzona da entrega, e quem recebe quando se sabe
+local function ondeEntrega(q)
+  local e, rq = entregaDe(q), cdb.quests[q.id]
+  if e.pts then
+    -- vários NPCs recebem: prefere o da zona atual, depois o da zona onde foi pega
+    local alvo, zona = e.pts[1], GetRealZoneText()
+    for _, pt in ipairs(e.pts) do if rq and pt.zona == rq.zona then alvo = pt; break end end
+    for _, pt in ipairs(e.pts) do if pt.zona == zona then alvo = pt; break end end
+    for _, id in ipairs(e.lugar and areas[e.lugar] or {}) do
+      if subParaZona[id] == alvo.area then return alvo.zona, e.lugar, alvo.npc end
+    end
+    return alvo.zona, nil, alvo.npc
+  end
+  if e.pega then return rq.zona, rq.sub end
+  return e.lugar
 end
 
 -- Nome do lugar de entrega: "Booty Bay" na mesma zona, "Booty Bay, Stranglethorn Vale" fora dela
 local function lugar(q)
-  local rq = cdb.quests[q.id]
-  if not rq or rq.semLocal or not rq.zona then return nil end
-  if not rq.sub or rq.sub == "" or rq.sub == rq.zona then return rq.zona end
-  if rq.zona == GetRealZoneText() then return rq.sub end
-  return rq.sub .. ", " .. rq.zona
+  local zona, sub = ondeEntrega(q)
+  if not zona or not sub or sub == "" or sub == zona then return zona end
+  if zona == GetRealZoneText() then return sub end
+  return sub .. ", " .. zona
 end
 
 local function nomesDe(lista)
   local nomes = {}
-  for _, q in ipairs(lista) do table.insert(nomes, q.titulo) end
+  for _, q in ipairs(lista) do
+    local _, _, npc = ondeEntrega(q)
+    table.insert(nomes, npc and (q.titulo .. " (" .. npc .. ")") or q.titulo)
+  end
   return listar(nomes)
 end
 
@@ -1902,17 +2065,16 @@ local function falarLonge(lista)
   if #lista == 1 then
     local q, l = lista[1], lugar(lista[1])
     baba.avisar("LONGE", "quest", false, { q = q.titulo, l = l },
-      l and string.format(L.QUEST_ZONE_ONE, 1, l, q.titulo) or q.titulo)
+      l and string.format(L.QUEST_ZONE_ONE, 1, l, nomesDe(lista)) or nomesDe(lista))
     return
   end
   -- várias: o lugar só entra na fala se for o mesmo pra todas
   local l = lugar(lista[1])
   for _, q in ipairs(lista) do if lugar(q) ~= l then l = nil; break end end
   if not l then
-    local z = cdb.quests[lista[1].id]; z = z and z.zona
+    local z = ondeEntrega(lista[1])
     for _, q in ipairs(lista) do
-      local rq = cdb.quests[q.id]
-      if not rq or rq.zona ~= z then z = nil; break end
+      if ondeEntrega(q) ~= z then z = nil; break end
     end
     l = z
   end
@@ -2401,6 +2563,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     atacando, autoRepetindo = false, false
     atualizarPainel()
     if db.itens or not arg1 then painel:Show() end
+    lerAreas()
     C_Timer.After(5, function() logPronto = true; sincronizarQuests() end)
 
   elseif e == "QUEST_ACCEPTED" then
@@ -2409,7 +2572,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
   elseif e == "QUEST_LOG_UPDATE" then
     agendarSync()
   elseif e == "QUEST_TURNED_IN" or e == "QUEST_REMOVED" then
-    if arg1 and cdb.quests[arg1] then cdb.quests[arg1] = nil end
+    if arg1 and cdb.quests[arg1] then cdb.quests[arg1] = nil; entregas[arg1] = nil end
   elseif e == "PLAYER_ENTER_COMBAT" then
     atacando = true; acao()
   elseif e == "PLAYER_LEAVE_COMBAT" then
