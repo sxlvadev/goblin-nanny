@@ -4,6 +4,14 @@
 - Fix: quests picked up in one place and turned in at another (like Into the Field) now show the right turn-in place, instead of where you picked them up
 - New: if you have QuestieDB installed, the nanny knows the exact NPC and spot of each turn-in (optional)
 - When the turn-in place is not known, she no longer guesses
+- Fix: the goal list no longer stays open and holds your keyboard when a fight starts (what you typed is saved)
+- Fix: the break reminder was lost for a whole hour if it came up during combat; now it waits for the fight to end
+- Fix: `/nanny hide` now stays hidden after loading screens and relogging, until `/nanny show`
+- Fix: idle reminders and the pull alarm could stop working after going through a portal or loading screen while moving
+- Fix: when several reminders come up together, each sound now plays with its own reminder instead of all at once
+- Fix: testing the alarm during the tutorial no longer leaves the tutorial stuck
+- Fix: false "bags full" and "quest done" reminders while the game is still loading
+- Fix: repeatable quests are remembered again each time you pick them up
 
 ## v1.2 (2026-12-21)
 - New: the nanny now shows up on screen and scolds you herself, in a speech bubble. Giant for the important alerts, small for the rest

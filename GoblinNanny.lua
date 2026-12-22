@@ -413,6 +413,7 @@ do
     f:SetAlpha(0)
     posicionar(baba.base)
     f:Show()
+    if it.som then PlaySound(it.som, "Master") end -- na vez dela, não quando entra na fila
   end
 
   local function proximo()
@@ -462,12 +463,8 @@ do
   function baba.avisar(chave, pose, grande, d, chat)
     if chat then msg(chat) end
     if baba.combate then return end
-    por({ fala = sortear(chave, d or {}), pose = pose, grande = grande, dur = grande and 7 or 6 })
-    if grande then
-      PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master")
-    else
-      PlaySound(SOUNDKIT.TELL_MESSAGE or 3081, "Master")
-    end
+    por({ fala = sortear(chave, d or {}), pose = pose, grande = grande, dur = grande and 7 or 6,
+      som = grande and (SOUNDKIT.RAID_WARNING or 8959) or SOUNDKIT.TELL_MESSAGE or 3081 })
   end
 
   -- Alarme de pull: passa na frente de tudo e só sai quando o jogador agir
@@ -637,6 +634,9 @@ do
   q:SetText("?")
 end
 
+-- /nanny hide vale até o /nanny show, mesmo com loading ou relogando
+local function mostrarPainel() painel:SetShown(not db.oculto) end
+
 local linhas = {}
 for i = 1, MAX_ITENS do
   local b = CreateFrame("Button", nil, painel)
@@ -804,7 +804,7 @@ editor:SetScript("OnHide", function(self)
       C_Timer.After(1, function() if not baba.emTutorial() then janelas.tutorial() end end)
     end
   end
-  if db then atualizarPainel(); painel:Show() end
+  if db then atualizarPainel(); mostrarPainel() end
 end)
 
 local eTitulo = texto(editor, 18, COR.ouro)
@@ -854,13 +854,13 @@ salvarObjetivo = function()
   db.itens = (#novos > 0) and novos or nil
   editor:Hide()
   atualizarPainel()
-  painel:Show()
+  mostrarPainel()
 end
 
 fecharEditor = function()
   editor:Hide()
   atualizarPainel()
-  painel:Show()
+  mostrarPainel()
 end
 
 local x = 24
@@ -1117,7 +1117,10 @@ do
       l.exemplo:SetPoint("LEFT", 14, 0)
       l.exemplo:SetText(L.PLANS_EXAMPLE)
     end
-    c:SetScript("OnTextChanged", function() pintar(l) end)
+    c:SetScript("OnTextChanged", function(s)
+      if strtrim(s:GetText() or "") == "" then l.ok = false end -- apagou: o próximo plano começa desmarcado
+      pintar(l)
+    end)
     c:SetScript("OnEditFocusGained", function(s) s:SetBackdropBorderColor(unpack(VINHO)); pintar(l) end)
     c:SetScript("OnEditFocusLost", function(s) s:SetBackdropBorderColor(unpack(BORDA_PAPEL)); salvar(); pintar(l) end)
     c:SetScript("OnEscapePressed", function() janela:Hide() end)
@@ -1142,7 +1145,7 @@ do
       table.insert(db.itens, { t = tx, ok = false })
       if not janelas.mudo then msg(string.format(L.PLANS_ADDED, tx)) end
       atualizarPainel()
-      painel:Show()
+      mostrarPainel()
       pintar(l)
     end)
     hoje.txt:SetFont(FONTE, 17, "")
@@ -1159,6 +1162,7 @@ do
     if self:IsShown() or not cdb then return end
     salvar()
   end)
+  janelas.largarTeclado = function() for _, l in ipairs(linhasP) do l.campo:ClearFocus() end end
   janelas.planos, janelas.hoje, janelas.linha1, janelas.pintar = f, linhasP[1].hoje, linhasP[1], pintar
   f.preparar = function()
     for i, l in ipairs(linhasP) do
@@ -1565,7 +1569,7 @@ do
     baba.devolver()
     db.tutorialVisto = true
     atualizarPainel()
-    painel:Show()
+    mostrarPainel()
     if baba.atual and baba.atual.tut then baba.sair() end
   end
 
@@ -1636,7 +1640,8 @@ bMoldura:SetBackdropBorderColor(unpack(BORDA_OURO))
 
 local bOlho = texto(boas, 10, COR.suave)
 bOlho:SetPoint("TOPLEFT", bIcone, "TOPRIGHT", 16, -4)
-bOlho:SetText(L.WELCOME_EYEBROW .. "  ·  V1.2")
+local versao = (C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata or function() end)(ADDON, "Version")
+bOlho:SetText(L.WELCOME_EYEBROW .. (versao and "  ·  V" .. versao or ""))
 local bTitulo = texto(boas, 34, COR.ouro)
 bTitulo:SetPoint("TOPLEFT", bOlho, "BOTTOMLEFT", 0, -4)
 bTitulo:SetText("Goblin Nanny")
@@ -1729,6 +1734,8 @@ end
 -- Bolsa
 ---------------------------------------------------------------------------
 local function espacosLivres()
+  local tamanho = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
+  if tamanho and (tamanho(0) or 0) == 0 then return 99 end -- bolsas ainda carregando: não é bolsa cheia
   local livres = 0
   for bag = 0, 4 do
     local n, fam
@@ -1806,7 +1813,7 @@ local function sincronizarQuests()
   local recente = GetTime() - aceitouEm < 3
   for _, q in ipairs(lista) do
     noLog[q.id] = true
-    if q.completa and estavaPronta[q.id] == false then table.insert(recemProntas, q) end
+    if logPronto and q.completa and estavaPronta[q.id] == false then table.insert(recemProntas, q) end
     estavaPronta[q.id] = q.completa and true or false
     if not cdb.quests[q.id] then
       if recente then
@@ -1818,7 +1825,7 @@ local function sincronizarQuests()
     end
   end
   -- Com algum cabeçalho recolhido o log não mostra todas as quests: não apaga nada
-  if logPronto and not recolhido then
+  if logPronto and not recolhido and #lista > 0 then
     for id in pairs(cdb.quests) do
       if not noLog[id] then cdb.quests[id] = nil; estavaPronta[id] = nil; entregas[id] = nil end
     end
@@ -1920,7 +1927,7 @@ local function pontosDoBanco(id)
   return #pts > 0 and pts or nil
 end
 
-local function textoObjetivo(i)
+local function textoDaQuest(i)
   if not GetQuestLogQuestText then return nil end
   local _, texto
   if SelectQuestLogEntry and GetQuestLogSelection then
@@ -1969,7 +1976,7 @@ local function entregaDe(q)
   local e = entregas[q.id]
   if e then return e end
   e = { pts = pontosDoBanco(q.id) }
-  local texto = textoObjetivo(q.i)
+  local texto = textoDaQuest(q.i)
   if areasProntas and texto then e.lugar = lugarNoTexto(texto) end
   local rq = cdb.quests[q.id]
   if not e.pts then
@@ -1981,7 +1988,7 @@ local function entregaDe(q)
       e.pega = rq and not rq.semLocal and not semObjetivos(q) or false
     end
   end
-  if areasProntas and (texto or e.pts) then entregas[q.id] = e end
+  if areasProntas and rq and (texto or e.pts) then entregas[q.id] = e end
   return e
 end
 
@@ -1993,8 +2000,8 @@ local function distancia(q, m, x, y, pontos)
   if e.pts then
     local aqui = false
     for _, pt in ipairs(e.pts) do
-      if pt.mapa == m or pt.zona == zona then
-        if pt.mapa == m and pertoDe(pt) then return "perto" end
+      if (m and pt.mapa == m) or pt.zona == zona then
+        if m and pt.mapa == m and pertoDe(pt) then return "perto" end
         aqui = true
       end
     end
@@ -2444,12 +2451,10 @@ local function checar()
   -- Pausa
   if db.pausaMin > 0 and db.sessaoInicio then
     db.proxPausa = db.proxPausa or (db.sessaoInicio + db.pausaMin * 60)
-    if time() >= db.proxPausa then
+    if time() >= db.proxPausa and not emCombate then -- em combate, espera a luta acabar
       db.proxPausa = time() + db.pausaMin * 60
-      if not emCombate then
-        local min = math.floor((time() - db.sessaoInicio) / 60)
-        baba.avisar("PAUSA", "pausa", false, { n = min, g = "", plural = true }, string.format(L.BREAK_REMINDER, min))
-      end
+      local min = math.floor((time() - db.sessaoInicio) / 60)
+      baba.avisar("PAUSA", "pausa", false, { n = min, g = "", plural = true }, string.format(L.BREAK_REMINDER, min))
     end
   end
 end
@@ -2554,15 +2559,17 @@ ev:SetScript("OnEvent", function(_, e, arg1)
       db.sessaoInicio = time()
       db.proxPausa = nil
       db.itens = nil
-      C_Timer.After(3, function()
+      local function receber()
+        if emCombate then C_Timer.After(5, receber); return end
         if db.ocultarBoasVindas then abrirEditor(true) else abrirBoasVindas() end
-      end)
+      end
+      C_Timer.After(3, receber)
     end
     emCombate = verdadeiro(UnitAffectingCombat, "player")
     baba.combate = emCombate
-    atacando, autoRepetindo = false, false
+    atacando, autoRepetindo, movendo, castando = false, false, false, false
     atualizarPainel()
-    if db.itens or not arg1 then painel:Show() end
+    if db.itens or not arg1 then mostrarPainel() end
     lerAreas()
     C_Timer.After(5, function() logPronto = true; sincronizarQuests() end)
 
@@ -2572,7 +2579,10 @@ ev:SetScript("OnEvent", function(_, e, arg1)
   elseif e == "QUEST_LOG_UPDATE" then
     agendarSync()
   elseif e == "QUEST_TURNED_IN" or e == "QUEST_REMOVED" then
-    if arg1 and cdb.quests[arg1] then cdb.quests[arg1] = nil; entregas[arg1] = nil end
+    if arg1 then -- zera tudo dela: a mesma quest pode ser pega de novo (repetíveis)
+      cdb.quests[arg1], entregas[arg1], estavaPronta[arg1] = nil, nil, nil
+      avisadoQ[arg1], avisadoLonge[arg1], vezesPerto[arg1], vezesLonge[arg1] = nil, nil, nil, nil
+    end
   elseif e == "PLAYER_ENTER_COMBAT" then
     atacando = true; acao()
   elseif e == "PLAYER_LEAVE_COMBAT" then
@@ -2601,6 +2611,9 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     baba.combate = true
     baba.pararTutorial()
     baba.limpar()
+    -- devolve o teclado pro jogador lutar; o que já foi digitado fica salvo
+    if editor:IsShown() then salvarObjetivo() end
+    janelas.largarTeclado()
     ultimaAcao = GetTime()
     proxSom = 0
   elseif e == "PLAYER_REGEN_ENABLED" then
@@ -2680,6 +2693,7 @@ local function ligaDesliga(v, atual)
 end
 
 janelas.testar = function()
+  baba.pararTutorial()
   testeAte = GetTime() + 3
   iniciarAlerta(); tocarAlarme()
   C_Timer.After(3, function() if not emCombate then pararAlerta() end end)
@@ -2714,6 +2728,7 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     }
     if tonumber(resto) == 1 then abrirEditor(true); return end -- a tela de entrada completa
     local d = D[tonumber(resto) or math.random(#D)] or D[1]
+    baba.pararTutorial()
     baba.limpar()
     baba.avisar(d[1], d[2], d[3], { n = d[4], g = meta, q = "Panther Mastery", l = "Booty Bay" })
   elseif cmd == "tutorial" then
@@ -2736,9 +2751,9 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     resto = resto:gsub("\\n", "\n")
     db.msgPull = resto; msg(string.format(L.MSG_SET, resto))
   elseif cmd == "mostrar" then
-    atualizarPainel(); painel:Show()
+    db.oculto = nil; atualizarPainel(); painel:Show()
   elseif cmd == "esconder" then
-    painel:Hide()
+    db.oculto = true; painel:Hide()
   else
     ajuda()
   end
