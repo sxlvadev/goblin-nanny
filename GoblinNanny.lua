@@ -2788,6 +2788,7 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     if tonumber(resto) then ns.ouvir(tonumber(resto)) else janelas.alternar("sons") end
   elseif cmd == "modo" then
     resto = (resto or ""):lower():gsub("[^%a]", "")
+    if resto == "pick" or resto == "escolher" then janelas.escolherModo(); return end -- a tela da primeira vez
     janelas.trocarModo((resto == "foco" or resto == "focus") and "foco" or resto:find("^alt") and "alttab"
       or (db.modo == "alttab" and "foco" or "alttab"), true)
   elseif cmd == "alttab" then
