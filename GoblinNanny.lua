@@ -18,6 +18,10 @@ local PADRAO = {
   profMin     = 1,       -- janela de profissão aberta sem fabricar; 0 desliga
   filaMin     = 10,      -- esperando grupo ou fila; 0 desliga
   questMin    = 30,      -- relembrar entregas longe a cada tantos minutos; 0 desliga
+  -- modo Alt+Tab (AltTab.lua): o que ela chama e como
+  atVoo = true, atFabrica = true, atVida = true, atGrupo = true, atConvite = true, atSussurro = true, atApanha = true, atCaindo = true,
+  atPiscar = true, atFicar = true, atQuests = true, atSeg = 5,
+  sonsOn = true,
   questRaio   = 0.035,   -- distância (no mapa da zona) pra avisar de quest pronta
 }
 
@@ -226,7 +230,7 @@ end
 -- Som
 ---------------------------------------------------------------------------
 local function tocarAlarme()
-  PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master")
+  ns.tocar("pull")
 end
 
 ---------------------------------------------------------------------------
@@ -238,8 +242,10 @@ do
   local MIDIA = "Interface\\AddOns\\GoblinNanny\\media\\"
   -- largura / altura de cada desenho (as texturas são quadradas)
   local POSES = {
-    entrada = 0.6678, tutorial = 0.6649, pull = 0.815, cidade = 0.7487, bracos = 0.6499,
+    entrada = 0.6743, tutorial = 0.7070, pull = 0.815, cidade = 0.7487, bracos = 0.6499,
     bolsa = 0.6833, quest = 0.6671, pausa = 0.6611,
+    voo = 0.6845, fabricou = 0.7023, grupo = 0.7088, convite = 0.6782, sussurro = 0.7298,
+    apanhando = 0.6838, inativo = 0.7097, juntas = 0.6743,
   }
   local TAMANHOS = { 0.62, 0.76, 0.90 } -- da altura da tela
   local PEQUENA, TUTORIAL = 0.28, 0.62
@@ -278,7 +284,7 @@ do
     for i, t in ipairs(lista) do
       local usaN, usaG = t:find("{n}", 1, true), t:find("{g}", 1, true)
       local usaL = t:find("{l}", 1, true)
-      if not (usaG and not d.g) and not (usaL and not d.l) and not (usaN and (not d.n or (d.n == 1 and d.plural))) then
+      if not (t:find("{q}", 1, true) and not d.q) and not (usaG and not d.g) and not (usaL and not d.l) and not (usaN and (not d.n or (d.n == 1 and d.plural))) then
         table.insert(ok, i)
       end
     end
@@ -304,7 +310,7 @@ do
     local a = POSES[it.pose]
     local h = H * (it.tut and TUTORIAL or it.grande and (TAMANHOS[db.tamanho] or 0.90) or PEQUENA)
     local w = h * a
-    local larg = (it.pull and 400 or it.tut and 330 or it.grande and 350 or 290) * k
+    local larg = (it.pull and 400 or it.tut and 330 or it.grande and 350 or it.fixo and 320 or 290) * k
     local vao = (it.grande and 30 or 24) * k -- espaço entre ela e o balão
     local cx
     if it.tut then
@@ -409,11 +415,11 @@ do
     baba.atual, baba.t, baba.saindo = it, 0, nil
     f:SetFrameStrata(it.pull and "FULLSCREEN_DIALOG" or "HIGH")
     montar(it)
-    balao:EnableMouse(it.dur and true or false)
+    balao:EnableMouse((it.dur or it.fixo) and true or false)
     f:SetAlpha(0)
     posicionar(baba.base)
     f:Show()
-    if it.som then PlaySound(it.som, "Master") end -- na vez dela, não quando entra na fila
+    if it.som then ns.tocar(it.som) end -- na vez dela, não quando entra na fila
   end
 
   local function proximo()
@@ -459,12 +465,23 @@ do
     end
   end
 
+  local SOM_DE = { REPARO = "reparo", TRAINER = "quest", BOLSA = "bolsa", CHEIA = "bolsa", PAUSA = "pausa",
+    QUEST = "quest", QUESTS = "quest", LONGE = "quest", LONGES = "quest" }
+
+  -- Recado do modo Alt+Tab: fica na tela até o jogador se mexer. Não passa por cima do tutorial nem da entrada
+  function baba.recado(it)
+    local a = baba.atual
+    if a and (a.login or a.tut or a.pull) then return false end
+    comecar(it)
+    return true
+  end
+
   -- Aviso normal. O chat recebe a versão direta, com todos os dados.
   function baba.avisar(chave, pose, grande, d, chat)
     if chat then msg(chat) end
     if baba.combate then return end
     por({ fala = sortear(chave, d or {}), pose = pose, grande = grande, dur = grande and 7 or 6,
-      som = grande and (SOUNDKIT.RAID_WARNING or 8959) or SOUNDKIT.TELL_MESSAGE or 3081 })
+      som = SOM_DE[chave] or "parado" })
   end
 
   -- Alarme de pull: passa na frente de tudo e só sai quando o jogador agir
@@ -494,7 +511,7 @@ do
 
   function baba.limpar()
     baba.fila = {}
-    baba.sair()
+    if not (baba.atual and baba.atual.fixo) then baba.sair() end
   end
 end
 
@@ -635,7 +652,10 @@ do
 end
 
 -- /nanny hide vale até o /nanny show, mesmo com loading ou relogando
-local function mostrarPainel() painel:SetShown(not db.oculto) end
+-- (no modo Alt+Tab ele só aparece se houver algo na lista)
+local function mostrarPainel()
+  painel:SetShown(not db.oculto and (db.modo ~= "alttab" or db.itens ~= nil))
+end
 
 local linhas = {}
 for i = 1, MAX_ITENS do
@@ -981,21 +1001,36 @@ do
 
   local abas = {}
   local function aba(i, rotulo, aoClicar)
-    local b = botao(menu, 222, 54, rotulo, "aba", aoClicar)
-    b:SetPoint("TOPLEFT", 25, -20 - (i - 1) * 66)
+    local b = botao(menu, 222, 52, rotulo, "aba", aoClicar)
+    b:SetPoint("TOPLEFT", 25, -18 - (i - 1) * 62)
     b.txt:SetWidth(210)
     if b.txt.SetWordWrap then b.txt:SetWordWrap(false) end
     abas[i] = b
   end
   aba(1, L.CFG_TITLE, function() janelas.mostrar("config") end)
-  aba(2, L.PLANS_TITLE, function() janelas.mostrar("planos") end)
-  aba(3, L.LIST_TITLE, function() f:Hide(); janelas.abrirLista() end)
-  aba(4, L.TUT_TITLE, function() f:Hide(); janelas.tutorial() end)
+  aba(2, L.SND_TITLE, function() janelas.mostrar("sons") end)
+  aba(3, L.PLANS_TITLE, function() janelas.mostrar("planos") end)
+  aba(4, L.LIST_TITLE, function() f:Hide(); janelas.abrirLista() end)
+  aba(5, L.TUT_TITLE, function() f:Hide(); janelas.tutorial() end)
   local bTeste = botao(menu, 222, 48, L.BTN_TEST, "latao", function() janelas.testar() end)
   bTeste:SetPoint("BOTTOMLEFT", 25, 14)
 
-  for _, n in ipairs({ "config", "planos" }) do
-    local pg = CreateFrame("Frame", n == "config" and "GoblinNannyConfig" or "GoblinNannyPlans", f)
+  -- chave Foco / Alt+Tab no topo das configurações
+  local chave = CreateFrame("Frame", nil, f)
+  chave:SetSize(312, 46)
+  chave:SetPoint("TOPRIGHT", -80, -16)
+  local modos = {}
+  for i, m in ipairs({ { "foco", L.MODE_FOCUS }, { "alttab", L.MODE_ALT } }) do
+    local b = botao(chave, 152, 42, m[2], "aba", function() janelas.trocarModo(m[1]) end)
+    b:SetPoint("LEFT", (i - 1) * 158, 0)
+    b.txt:SetFont(FONTE, 17, "")
+    b.txt:SetWidth(142)
+    if b.txt.SetWordWrap then b.txt:SetWordWrap(false) end
+    modos[m[1]] = b
+  end
+
+  for n, nome in pairs({ config = "GoblinNannyConfig", planos = "GoblinNannyPlans", alttab = "GoblinNannyAltTab", sons = "GoblinNannySounds" }) do
+    local pg = CreateFrame("Frame", nome, f)
     pg:SetPoint("TOPLEFT", folha)
     pg:SetPoint("BOTTOMRIGHT", folha)
     pg:SetFrameLevel((f:GetFrameLevel() or 1) + 2)
@@ -1005,9 +1040,17 @@ do
 
   local PAGINA = {
     config = { L.CFG_TITLE, 1, "regulando", { "almotolia", 120, 108, "BOTTOMLEFT", "TOPLEFT", 720, -5 } },
-    planos = { L.PLANS_TITLE, 2, "anotando", { "moedas", 128, 100, "BOTTOMRIGHT", "BOTTOMRIGHT", -34, 26 } },
+    alttab = { L.CFG_TITLE, 1, "viajando", { "almotolia", 120, 108, "BOTTOMLEFT", "TOPLEFT", 620, -5 } },
+    sons   = { L.SND_TITLE, 2, "chamando", { "almotolia", 120, 108, "BOTTOMLEFT", "TOPLEFT", 720, -5 } },
+    planos = { L.PLANS_TITLE, 3, "anotando", { "moedas", 128, 100, "BOTTOMRIGHT", "BOTTOMRIGHT", -34, 26 } },
   }
+  -- cada modo tem a sua página de configurações; o tutorial sempre mostra a do Foco
+  local function pagina(n)
+    if n == "config" and db.modo == "alttab" and not (baba.emTutorial and baba.emTutorial()) then return "alttab" end
+    return n
+  end
   function janelas.mostrar(n)
+    n = pagina(n)
     for k, pg in pairs(paginas) do if k ~= n then pg:Hide() end end
     local d = PAGINA[n]
     titulo:SetText(d[1])
@@ -1015,6 +1058,14 @@ do
       local ativa = i == d[2]
       b.bordaFixa = ativa and { 0.94, 0.81, 0.49, 1 } or false
       b:SetBackdropColor(unpack(ativa and ESTILOS.primario.fundo or ESTILOS.aba.fundo))
+      b:SetBackdropBorderColor(unpack(b.bordaFixa or ESTILOS.aba.borda))
+      b.txt:SetTextColor(unpack(ativa and COR.ouro or AREIA))
+    end
+    chave:SetShown(d[2] == 1)
+    for m, b in pairs(modos) do
+      local ativa = (n == "alttab") == (m == "alttab")
+      b.bordaFixa = ativa and { 0.94, 0.81, 0.49, 1 } or false
+      b:SetBackdropColor(unpack(ativa and ESTILOS.primario.fundo or { 0.10, 0.06, 0.035, 1 }))
       b:SetBackdropBorderColor(unpack(b.bordaFixa or ESTILOS.aba.borda))
       b.txt:SetTextColor(unpack(ativa and COR.ouro or AREIA))
     end
@@ -1030,7 +1081,7 @@ do
     paginas[n]:Show()
   end
   function janelas.alternar(n)
-    if f:IsShown() and paginas[n]:IsShown() then f:Hide() else janelas.mostrar(n) end
+    if f:IsShown() and paginas[pagina(n)]:IsShown() then f:Hide() else janelas.mostrar(n) end
   end
   function janelas.centralizar()
     f:SetScale(janelas.escala())
@@ -1179,10 +1230,11 @@ end
 -- Página: configurações
 ---------------------------------------------------------------------------
 do
-  local f = paginas.config
-  local rab = arte(f, "rabisco", 372, 166, "BACKGROUND", 1)
+  local rab = arte(paginas.config, "rabisco", 372, 166, "BACKGROUND", 1)
   rab:SetPoint("BOTTOMRIGHT", -14, 24)
   rab:SetAlpha(0.5)
+  -- peças de uma página de ajustes; o modo Alt+Tab monta a dele com as mesmas
+  function janelas.montadores(f)
   local atualizar = {}
 
   local function linha(x, y, rotulo)
@@ -1252,6 +1304,21 @@ do
     table.insert(atualizar, mostrar)
   end
 
+  local function grupo(x, y, nome, larg)
+    local t = texto(f, 21, VINHO)
+    t:SetPoint("TOPLEFT", x, y)
+    t:SetText(nome)
+    local risco = f:CreateTexture(nil, "ARTWORK")
+    risco:SetColorTexture(0.56, 0.41, 0.20, 0.9)
+    risco:SetSize(larg or 350, 2)
+    risco:SetPoint("TOPLEFT", x, y - 29)
+  end
+  f.preparar = function() for _, fn in ipairs(atualizar) do fn() end end
+  return linha, liga, num, op, grupo, atualizar
+  end
+
+  local f = paginas.config
+  local linha, liga, num, op, grupo = janelas.montadores(f)
   local GRUPOS = {
     { 26, -22, L.GRP_COMBAT, {
       { L.CFG_PULL, liga, "pullAtivo" }, { L.CFG_SCREEN, liga, "pullOverlay" },
@@ -1270,13 +1337,7 @@ do
   }
   for _, g in ipairs(GRUPOS) do
     local x, y = g[1], g[2]
-    local t = texto(f, 21, VINHO)
-    t:SetPoint("TOPLEFT", x, y)
-    t:SetText(g[3])
-    local risco = f:CreateTexture(nil, "ARTWORK")
-    risco:SetColorTexture(0.56, 0.41, 0.20, 0.9)
-    risco:SetSize(350, 2)
-    risco:SetPoint("TOPLEFT", x, y - 29)
+    grupo(x, y, g[3])
     for i, l in ipairs(g[4]) do
       local yy = y - 42 - (i - 1) * 44
       linha(x, yy, l[1])
@@ -1285,9 +1346,6 @@ do
   end
 
   janelas.config = f
-  f.preparar = function()
-    for _, fn in ipairs(atualizar) do fn() end
-  end
 end
 
 ---------------------------------------------------------------------------
@@ -2053,7 +2111,7 @@ local function nomesDe(lista)
 end
 
 local function falarPerto(lista)
-  if #lista == 0 then return end
+  if #lista == 0 or (db.modo == "alttab" and not db.atQuests) then return end
   for _, q in ipairs(lista) do
     avisadoQ[q.id] = GetTime()
     vezesPerto[q.id] = (vezesPerto[q.id] or 0) + 1
@@ -2067,7 +2125,7 @@ local function falarPerto(lista)
 end
 
 local function falarLonge(lista)
-  if #lista == 0 then return end
+  if #lista == 0 or (db.modo == "alttab" and not db.atQuests) then return end
   for _, q in ipairs(lista) do avisadoLonge[q.id] = GetTime() end
   if #lista == 1 then
     local q, l = lista[1], lugar(lista[1])
@@ -2168,6 +2226,7 @@ local function acao()
   ultimaAcao = GetTime()
   paradoDesde = ultimaAcao
   if alertando then pararAlerta() end
+  if ns.at then ns.at.agiu() end
 end
 
 local function piorDurabilidade()
@@ -2379,11 +2438,14 @@ local function checar()
   if not db then return end
   local agora = GetTime()
   local ocupado = movendo or castando or lancandoAgora()
+  local alttab = db.modo == "alttab"
 
   -- Pull: parado = sem andar, sem lançar, sem canalizar e sem causar dano
-  if db.pullAtivo and emCombate and not UnitIsDeadOrGhost("player") and not UnitOnTaxi("player") then
+  if (alttab or db.pullAtivo) and emCombate and not UnitIsDeadOrGhost("player") and not UnitOnTaxi("player") then
     if ocupado or autoAtaqueAtivo() or semControle() then ultimaAcao = agora end
-    if agora - ultimaAcao >= db.pullSeg then
+    if alttab then
+      if agora - ultimaAcao >= db.pullSeg then ns.at.apanhando() end
+    elseif agora - ultimaAcao >= db.pullSeg then
       if not alertando then iniciarAlerta() end
       if agora >= proxSom then
         tocarAlarme()
@@ -2409,13 +2471,13 @@ local function checar()
     naCidade = false
   end
 
-  ativ.checar(agora, ocupado)
+  if not alttab then ativ.checar(agora, ocupado) end
 
   -- Cidade: tempo parado (não interrompe quem está fabricando nem repete outro aviso recente)
   if agora - ativ.ultimoCraft < 60 or agora - (ativ.avisou or -1000) < 30 then
     proxCidade = math.max(proxCidade, agora + 30)
   end
-  if db.cidadeMin > 0 and cidade then
+  if db.cidadeMin > 0 and cidade and not alttab then
     cidadeDesde = cidadeDesde or agora
     if agora - cidadeDesde >= db.cidadeMin * 60 and agora >= proxCidade then
       local min = math.floor((agora - cidadeDesde) / 60)
@@ -2429,7 +2491,7 @@ local function checar()
   end
 
   -- Anti-desvio: parado fora de combate, fora da cidade e fora de instância
-  local noMundo = not emCombate and not cidade and not IsInInstance()
+  local noMundo = not alttab and not emCombate and not cidade and not IsInInstance()
     and not UnitOnTaxi("player") and not UnitIsDeadOrGhost("player")
     and not verdadeiro(UnitIsAFK, "player")
   if not noMundo or ocupado then
@@ -2445,11 +2507,11 @@ local function checar()
   tQuest = tQuest + 0.25
   if tQuest >= 2 then
     tQuest = 0
-    if not emCombate then avisoPerto(); relembrarLonge() end
+    if not emCombate then avisoPerto(); if not alttab then relembrarLonge() end end
   end
 
   -- Pausa
-  if db.pausaMin > 0 and db.sessaoInicio then
+  if db.pausaMin > 0 and db.sessaoInicio and not alttab then
     db.proxPausa = db.proxPausa or (db.sessaoInicio + db.pausaMin * 60)
     if time() >= db.proxPausa and not emCombate then -- em combate, espera a luta acabar
       db.proxPausa = time() + db.pausaMin * 60
@@ -2534,6 +2596,8 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     cdb.planos = cdb.planos or {}
     baba.devolver()
     for k, v in pairs(PADRAO) do if db[k] == nil then db[k] = v end end
+    db.sons = db.sons or {}
+    if db.versao and not db.modo then db.modo = "foco" end -- quem já usava continua no modo de sempre
     if (db.versao or 0) < 3 then db.pullSeg = 3 end
     -- v5: a mensagem padrão virou frases sorteadas; só fica a que o jogador escreveu
     if (db.versao or 0) < 5 and (db.msgPull == L.PULL_DEFAULT or db.msgPull == MSG_PULL_V3
@@ -2541,7 +2605,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
       db.msgPull = nil
     end
     if (db.versao or 0) < 6 and db.reparoPct == 90 then db.reparoPct = 50 end -- v6: padrão novo
-    db.versao = 6
+    db.versao = 7
     if db.objetivo and not db.itens then
       db.itens = { { t = db.objetivo, ok = db.feito or false } }
     end
@@ -2561,6 +2625,8 @@ ev:SetScript("OnEvent", function(_, e, arg1)
       db.itens = nil
       local function receber()
         if emCombate then C_Timer.After(5, receber); return end
+        if not db.modo then janelas.escolherModo(); return end
+        if db.modo == "alttab" then return end
         if db.ocultarBoasVindas then abrirEditor(true) else abrirBoasVindas() end
       end
       C_Timer.After(3, receber)
@@ -2650,6 +2716,8 @@ local function ajuda()
   print("  /nanny tutorial  - " .. L.TUT_TITLE)
   print("  /nanny  - " .. L.CFG_TITLE)
   print("  /nanny " .. L.CMD_PLANS .. "  - " .. L.PLANS_TITLE)
+  print("  /nanny mode  - " .. L.MODE_FOCUS .. " / " .. L.MODE_ALT)
+  print("  /nanny sounds  - " .. L.SND_TITLE)
   print(L.HELP_OBJ)
   print(L.HELP_INFO)
   print(L.HELP_PULL)
@@ -2683,6 +2751,7 @@ local APELIDOS = {
   goal = "obj", test = "teste", sec = "seg", screen = "tela", city = "cidade",
   repair = "reparo", bag = "bolsa", idle = "desvio", ["break"] = "pausa",
   show = "mostrar", hide = "esconder", plans = "planos", settings = "config", options = "config",
+  mode = "modo", sound = "sons", sounds = "sons", som = "sons",
   window = "janela", auction = "leilao", craft = "prof", queue = "fila",
 }
 
@@ -2694,6 +2763,7 @@ end
 
 janelas.testar = function()
   baba.pararTutorial()
+  if db.modo == "alttab" then ns.at.exemplo(); return end
   testeAte = GetTime() + 3
   iniciarAlerta(); tocarAlarme()
   C_Timer.After(3, function() if not emCombate then pararAlerta() end end)
@@ -2714,6 +2784,14 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     msg(string.format(frase, v))
   elseif cmd == "obj" then
     abrirEditor()
+  elseif cmd == "sons" then
+    if tonumber(resto) then ns.ouvir(tonumber(resto)) else janelas.alternar("sons") end
+  elseif cmd == "modo" then
+    resto = (resto or ""):lower():gsub("[^%a]", "")
+    janelas.trocarModo((resto == "foco" or resto == "focus") and "foco" or resto:find("^alt") and "alttab"
+      or (db.modo == "alttab" and "foco" or "alttab"), true)
+  elseif cmd == "alttab" then
+    janelas.trocarModo("alttab", true)
   elseif cmd == "foto" then
     -- print do próprio jogo depois de N segundos, pra dar tempo de abrir a tela
     if Screenshot then C_Timer.After(tonumber(resto) or 3, function() Screenshot() end) end
@@ -2758,3 +2836,14 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     ajuda()
   end
 end
+
+-- O que os outros arquivos do addon usam daqui
+ns.ui = {
+  baba = baba, janelas = janelas, paginas = paginas, ativ = ativ, msg = msg, verdadeiro = verdadeiro,
+  botao = botao, texto = texto, arte = arte, moldura = moldura, pergaminho = pergaminho,
+  COR = COR, TINTA = TINTA, TINTA_SUAVE = TINTA_SUAVE, VINHO = VINHO, AREIA = AREIA, FONTE = FONTE,
+  mostrarPainel = mostrarPainel, atualizarPainel = function() atualizarPainel() end,
+  abrirBoasVindas = abrirBoasVindas,
+  movendo = function() return movendo end,
+  emCombate = function() return emCombate end,
+}

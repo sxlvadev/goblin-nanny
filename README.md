@@ -5,13 +5,15 @@
 ![Goblin Nanny](docs/logo.png)
 
 ## Features
+- **Two modes:** *Focus* keeps you on task. *Alt+Tab* lets you do something else and calls you back when a flight lands, crafting ends, you get invited, whispered or attacked. Switch with `/nanny mode`.
 - **Session checklist:** list up to 4 goals when you log in and tick them off on a movable panel.
-- **Pull alarm:** 3 seconds idle in combat → red pulsing screen, angry nanny and raid warning sound.
+- **Pull alarm:** 3 seconds idle in combat → red pulsing screen, angry nanny and a loud sound.
 - **Town reminders:** repair, class trainer on even levels, bags almost full.
 - **Quest turn-in alerts**: right here or far away, with the place. She reads the place from the quest text, and names the exact NPC if you also have [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) installed (optional).
 - **"Still there?"** reminder when standing still in the open world, and an hourly **break** reminder.
 - **Plans:** long-term goals saved per character; send one to today's list with a click.
 - **Activity reminders:** idle at a vendor, trainer, bank, mailbox, auction house or profession window, or waiting too long for a group.
+- **Sounds:** one per reminder, all adjustable (`/nanny sounds`).
 - **Settings window:** gear on the panel or just `/nanny`. The panel can be minimized.
 - **Fully localized in 10 languages:** English, Português, Deutsch, Français, Español, Русский, 简体中文, 繁體中文, 한국어, Italiano. The nanny scolds you in each of them, with jokes adapted to the language.
 - Commands: `/nanny` (or `/foco`).

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.3.0
+- New: **Alt+Tab mode**, for players who do other things while the game is busy. The nanny stops scolding you and calls you back instead: flight landed, crafting finished, health and mana full, group or queue ready, invites, summons, whispers, getting hit while idle, about to be disconnected
+- In Alt+Tab mode she shows up small, stays on screen until you move, groups everything that happened in one bubble, and can flash the WoW icon on the taskbar
+- New: choose between Focus and Alt+Tab the first time you log in, at the top of the settings, or with `/nanny mode`
+- New: Sounds page. Each reminder has its own sound, and you can change or mute it (`/nanny sounds`)
+- New sounds by default, including a new pull alarm
+- New art for the login, plans, settings and tutorial screens, 7 new poses and a new icon
+
 ## v1.2.1 (2026-12-21)
 - Fix: quests picked up in one place and turned in at another (like Into the Field) now show the right turn-in place, instead of where you picked them up
 - New: if you have QuestieDB installed, the nanny knows the exact NPC and spot of each turn-in (optional)
