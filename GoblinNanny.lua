@@ -2537,6 +2537,9 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     msg(string.format(frase, v))
   elseif cmd == "obj" then
     abrirEditor()
+  elseif cmd == "foto" then
+    -- print do próprio jogo depois de N segundos, pra dar tempo de abrir a tela
+    if Screenshot then C_Timer.After(tonumber(resto) or 3, function() Screenshot() end) end
   elseif cmd == "demo" then
     -- mostra um aviso de exemplo (1 a 13), pra ver o visual ou tirar print
     local meta = pendentes()[1] and encurtar(pendentes()[1], 40)
@@ -2546,6 +2549,7 @@ SlashCmdList.GOBLINNANNY = function(entrada)
       { "PROF", "bracos", true }, { "FILA", "bracos", true, 10 }, { "MUNDO", "bracos", true, 3 },
       { "QUEST", "quest", false }, { "LONGE", "quest", false }, { "BOLSA", "bolsa", false, 2 }, { "PAUSA", "pausa", false, 60 },
     }
+    if tonumber(resto) == 1 then abrirEditor(true); return end -- a tela de entrada completa
     local d = D[tonumber(resto) or math.random(#D)] or D[1]
     baba.limpar()
     baba.avisar(d[1], d[2], d[3], { n = d[4], g = meta, q = "Panther Mastery", l = "Booty Bay" })
