@@ -1070,9 +1070,11 @@ do
     if l.hoje then
       l.hoje:SetShown(tx ~= "")
       l.hoje.txt:SetText(naLista and L.BTN_ADDED or "+ " .. L.BTN_TODAY)
-      l.hoje.txt:SetTextColor(unpack(naLista and { 0.13, 0.38, 0.16 } or COR.ouro))
-      l.hoje:SetBackdropColor(unpack(naLista and { 0, 0, 0, 0 } or ESTILOS.primario.fundo))
-      l.hoje.bordaFixa = naLista and { 0, 0, 0, 0 } or false
+      l.hoje.txt:SetTextColor(unpack(naLista and { 0.93, 1, 0.86 } or COR.ouro))
+      l.hoje.txt:SetPoint("CENTER", naLista and 12 or 0, 0)
+      l.hoje.visto:SetShown(naLista)
+      l.hoje:SetBackdropColor(unpack(naLista and { 0.24, 0.46, 0.20, 1 } or ESTILOS.primario.fundo))
+      l.hoje.bordaFixa = naLista and { 0.62, 0.82, 0.46, 1 } or false
       l.hoje:SetBackdropBorderColor(unpack(l.hoje.bordaFixa or ESTILOS.primario.borda))
     end
   end
@@ -1127,8 +1129,14 @@ do
       local tx = strtrim(c:GetText() or "")
       if tx == "" then return end
       db.itens = db.itens or {}
-      for _, it in ipairs(db.itens) do
-        if it.t == tx then return end
+      for k, it in ipairs(db.itens) do
+        if it.t == tx then -- já está na lista: clicar de novo tira de hoje (o plano continua aqui)
+          table.remove(db.itens, k)
+          if #db.itens == 0 then db.itens = nil end
+          atualizarPainel()
+          pintar(l)
+          return
+        end
       end
       if #db.itens >= MAX_ITENS then msg(L.PLANS_FULL); return end
       table.insert(db.itens, { t = tx, ok = false })
@@ -1138,6 +1146,10 @@ do
       pintar(l)
     end)
     hoje.txt:SetFont(FONTE, 17, "")
+    hoje.visto = arte(hoje, "visto", 20, 20)
+    hoje.visto:SetPoint("RIGHT", hoje.txt, "LEFT", -6, 1)
+    hoje.visto:SetVertexColor(0.93, 1, 0.86)
+    hoje.visto:Hide()
     l.hoje = hoje
     hoje:SetPoint("TOPLEFT", 608, y)
     linhasP[i] = l
