@@ -102,8 +102,16 @@ end
 -- Em combate e sem agir (quem mede é o laço principal)
 function at.apanhando() at.chamar("APANHA", nil, true) end
 
+-- Quem já agiu nesta luta está jogando: só vale chamar se ele sumir por bem mais tempo
+local SUMIU = 20
+local agiuEm, naLuta = -1000, false
+function at.comecouLuta() naLuta = ui.movendo() or GetTime() - agiuEm < 5 end -- a skill que puxou o bicho vem antes do combate
+function at.limite() return naLuta and SUMIU or DB().pullSeg end
+
 -- Lançou, bateu ou andou: não está mais apanhando parado
 function at.agiu()
+  agiuEm = GetTime()
+  if ui.emCombate() then naLuta = true end
   for _, x in ipairs(lista) do
     if x.chave == "APANHA" then tirar("APANHA"); return end
   end
@@ -238,7 +246,7 @@ end
 local TRATA = {
   PLAYER_ENTERING_WORLD = function() mexeu = GetTime(); voando = UnitOnTaxi("player") and true or false end,
   PLAYER_STARTED_MOVING = voltou,
-  PLAYER_REGEN_ENABLED = at.agiu,
+  PLAYER_REGEN_ENABLED = function() resolveu("APANHA") end,
   PLAYER_FLAGS_CHANGED = function(unidade)
     if unidade and unidade ~= "player" then return end
     local afk = ui.verdadeiro(UnitIsAFK, "player")

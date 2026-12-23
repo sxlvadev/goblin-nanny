@@ -2449,7 +2449,7 @@ local function checar()
   if (alttab or db.pullAtivo) and emCombate and not UnitIsDeadOrGhost("player") and not UnitOnTaxi("player") then
     if ocupado or autoAtaqueAtivo() or semControle() then ultimaAcao = agora end
     if alttab then
-      if agora - ultimaAcao >= db.pullSeg then ns.at.apanhando() end
+      if agora - ultimaAcao >= ns.at.limite() then ns.at.apanhando() end
     elseif agora - ultimaAcao >= db.pullSeg then
       if not alertando then iniciarAlerta() end
       if agora >= proxSom then
@@ -2679,6 +2679,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
 
   elseif e == "PLAYER_REGEN_DISABLED" then
     emCombate = true
+    ns.at.comecouLuta()
     baba.combate = true
     baba.pararTutorial()
     baba.limpar()
