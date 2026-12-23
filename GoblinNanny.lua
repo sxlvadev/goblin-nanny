@@ -30,7 +30,11 @@ local PADRAO = {
 local MSG_PULL_V3 = "BATE!\nPARA DE FICAR PARADO!"
 
 local db, cdb
-local function msg(t) print("|cffffd100Goblin Nanny:|r " .. t) end
+-- Nome de quest: vai marcado, e cada lugar pinta com a sua cor (clara no chat, escura no pergaminho)
+function ns.destacar(t) return "\1" .. t .. "\2" end
+ns.COR_QUEST = "b01a0c"
+function ns.pintar(t, cor) return (t:gsub("\1", "|cff" .. cor):gsub("\2", "|r")) end
+local function msg(t) print("|cffffd100Goblin Nanny:|r " .. ns.pintar(t, "ffff00")) end
 
 ---------------------------------------------------------------------------
 -- Estilo (mesmo visual do design)
@@ -244,7 +248,7 @@ do
   -- largura / altura de cada desenho (as texturas são quadradas)
   local POSES = {
     entrada = 0.6743, tutorial = 0.7070, pull = 0.815, cidade = 0.7487, bracos = 0.6499,
-    bolsa = 0.6833, quest = 0.6743, pausa = 0.6611,
+    bolsa = 0.6833, quest = 0.6653, pausa = 0.6611,
     voo = 0.6845, fabricou = 0.7023, grupo = 0.7088, convite = 0.6782, sussurro = 0.7298,
     apanhando = 0.6838, inativo = 0.7097, juntas = 0.6743,
   }
@@ -353,7 +357,7 @@ do
     fala:ClearAllPoints()
     fala:SetPoint("TOPLEFT", margem, -margem)
     fala:SetWidth(larg - margem * 2)
-    fala:SetText(it.fala)
+    fala:SetText(ns.pintar(it.fala, ns.COR_QUEST))
     local alt = fala:GetStringHeight() + margem * 2
     if pull then
       dica:SetFont(FONTE, 14 * k, "")
@@ -2148,7 +2152,7 @@ local function nomesDe(lista)
   local nomes = {}
   for _, q in ipairs(lista) do
     local _, _, npc = ondeEntrega(q)
-    table.insert(nomes, npc and (q.titulo .. " (" .. npc .. ")") or q.titulo)
+    table.insert(nomes, ns.destacar(q.titulo) .. (npc and " (" .. npc .. ")" or ""))
   end
   return listar(nomes)
 end
@@ -2161,7 +2165,7 @@ local function falarPerto(lista)
   end
   local chat = string.format(L.QUEST_NEAR, nomesDe(lista))
   if #lista == 1 then
-    baba.avisar("QUEST", "quest", false, { q = lista[1].titulo }, chat)
+    baba.avisar("QUEST", "quest", false, { q = ns.destacar(lista[1].titulo) }, chat)
   else
     baba.avisar("QUESTS", "quest", false, { n = #lista }, chat)
   end
@@ -2172,7 +2176,7 @@ local function falarLonge(lista)
   for _, q in ipairs(lista) do avisadoLonge[q.id] = GetTime() end
   if #lista == 1 then
     local q, l = lista[1], lugar(lista[1])
-    baba.avisar("LONGE", "quest", false, { q = q.titulo, l = l },
+    baba.avisar("LONGE", "quest", false, { q = ns.destacar(q.titulo), l = l },
       l and string.format(L.QUEST_ZONE_ONE, 1, l, nomesDe(lista)) or nomesDe(lista))
     return
   end

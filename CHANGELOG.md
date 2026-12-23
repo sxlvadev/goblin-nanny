@@ -3,6 +3,7 @@
 ## v1.4.0 (unreleased)
 - New: **suggestions on login**. The nanny looks at your character and offers up to 3 things to do: quests ready to turn in, started quests of your level, your saved plans, a profession lagging behind or in need of a trainer, and rested XP. One click puts it on today's list, and Others shows more
 - In Alt+Tab mode the suggestions come in a small bubble; click it to open the list
+- New: a line in chat when a newer version exists. Versions are compared with guild and group members who also use the addon
 - New: `/nanny mode pick` reopens the mode choice
 - Changed: when several reminders pile up, they now share a single bubble as a list, instead of showing one after another
 - Changed: one sound for every reminder. The Sounds page is gone, and the sound switch is now in the settings
@@ -10,7 +11,7 @@
 - Fix: in Alt+Tab mode, the reminder for a party invite, summon, trade, duel, resurrection, ready check or queue now leaves as soon as you accept or decline
 - Fix: in Alt+Tab mode, she no longer says something is hitting you while you are fighting. Once you act in a fight, she only calls if you do nothing for 20 seconds
 - Changed: invite, summon and ready check reminders show up in the lower corner, away from the game's own question
-- Changed: new picture for finished quests
+- Changed: new picture for finished quests, and quest names now stand out in color in her bubble, in the suggestions and in chat
 - Fix: small reminders no longer show up behind the settings window
 
 ## v1.3.0 (2026-12-22)

@@ -14,7 +14,7 @@ local PRIMARIAS = { 165, 164, 182, 186, 197, 202, 333, 393, 171, 755 }
 local SECUNDARIAS = { 185, 129, 356 }
 
 ---------------------------------------------------------------------------
--- Cada tipo devolve uma lista de { id, t = texto que vai pra lista, d = detalhe }
+-- Cada tipo devolve uma lista de { id, t = texto que vai pra lista, m = o mesmo com o nome da quest marcado, d = detalhe }
 ---------------------------------------------------------------------------
 local function prontas(quests)
   local zonas, ordem = {}, {}
@@ -37,11 +37,13 @@ local function prontas(quests)
     local l = zonas[z]
     local onde = z ~= "" and ui.lugar(l[1]) or nil
     for _, q in ipairs(l) do if onde and ui.lugar(q) ~= onde then onde = z end end
-    local t
-    if #l == 1 then t = string.format(L.SUG_ONE, l[1].titulo .. (onde and " (" .. onde .. ")" or ""))
+    local t, m
+    if #l == 1 then
+      onde = onde and " (" .. onde .. ")" or ""
+      t, m = string.format(L.SUG_ONE, l[1].titulo .. onde), string.format(L.SUG_ONE, ns.destacar(l[1].titulo) .. onde)
     elseif onde then t = string.format(L.SUG_MANY, #l, onde)
     else t = string.format(L.SUG_MANYX, #l) end
-    table.insert(r, { id = "e:" .. z, t = t })
+    table.insert(r, { id = "e:" .. z, t = t, m = m })
   end
   return r
 end
@@ -68,7 +70,7 @@ local function comecadas(quests)
     if not q.completa and n > cinza and n <= nivel + 2 and (tonumber(q.grupo) or 0) <= 1 then
       local feito, total, p = progresso(q)
       if p and p > 0 then
-        table.insert(r, { id = "q:" .. q.id, t = string.format(L.SUG_FIN, q.titulo), d = feito .. "/" .. total, p = p })
+        table.insert(r, { id = "q:" .. q.id, t = string.format(L.SUG_FIN, q.titulo), m = string.format(L.SUG_FIN, ns.destacar(q.titulo)), d = feito .. "/" .. total, p = p })
       end
     end
   end
@@ -192,6 +194,8 @@ local function pintar()
       b.mais:SetShown(not dentro)
       b.visto:SetShown(dentro)
       b.txt:SetTextColor(unpack(dentro and ui.TINTA_SUAVE or ui.TINTA))
+      local s = dadas[i]
+      b.txt:SetText((dentro and s.t or ns.pintar(s.m or s.t, ns.COR_QUEST)) .. (s.d and "  |cff7a5a36" .. s.d .. "|r" or "")) -- na lista, tudo apagado
     end
   end
 end
@@ -236,7 +240,6 @@ local function mostrar()
     b:SetShown(s ~= nil)
     if s then
       n = i
-      b.txt:SetText(s.t .. (s.d and "  |cff7a5a36" .. s.d .. "|r" or ""))
       GoblinNannyCharDB.sugAgora[s.id] = true
     end
   end
@@ -290,7 +293,7 @@ function sug.recado()
   if #todas == 0 then return end
   local t = { ns.FALAS.SUGERE[math.random(2)] }
   for i = 1, math.min(MOSTRA, #todas) do
-    table.insert(t, "- " .. todas[i].t)
+    table.insert(t, "- " .. (todas[i].m or todas[i].t))
     GoblinNannyCharDB.sugAgora[todas[i].id] = true
   end
   baba.recado({ fala = table.concat(t, "\n"), pose = "juntas", dur = 20, aoClicar = ui.janelas.abrirLista })
