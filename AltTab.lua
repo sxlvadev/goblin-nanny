@@ -10,15 +10,22 @@ local function DB() return GoblinNannyDB end
 ---------------------------------------------------------------------------
 -- Som: um só pra todos os avisos, o da bandeira tomada (wowhead.com/sound=9378)
 ---------------------------------------------------------------------------
-local SOM = 9378
+-- O Forever não tem o número 9378 no PlaySound, então toca pelo arquivo
+local SONS = {
+  567466, -- sound/interface/pvpflagtakenmono.ogg, o do link
+  569200, -- sound/spells/pvpflagtaken.ogg, o mesmo em estéreo (padrão do DBM)
+}
 local tocouEm = -1000
 
 function ns.tocar(pull)
   if not DB().sonsOn then return end
   if not pull and GetTime() - tocouEm < 2 then return end -- avisos juntos tocam uma vez só
   tocouEm = GetTime()
-  local ok, tocou = pcall(PlaySound, SOM, "Master")
-  if not (ok and tocou) then PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master") end -- não existe neste cliente
+  for _, arquivo in ipairs(SONS) do
+    local ok, tocou = pcall(PlaySoundFile, arquivo, "Master")
+    if ok and tocou then return end
+  end
+  PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master") -- nenhum existe neste cliente
 end
 
 ---------------------------------------------------------------------------

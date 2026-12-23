@@ -6,6 +6,7 @@
 - New: a line in chat when a newer version exists. Versions are compared with guild and group members who also use the addon
 - New: `/nanny mode pick` reopens the mode choice
 - Changed: when several reminders pile up, they now share a single bubble as a list, instead of showing one after another
+- Fix: the flag taken sound now really plays (it was falling back to the raid warning)
 - Changed: one sound for every reminder. The Sounds page is gone, and the sound switch is now in the settings
 - Changed: no more reminder the moment you complete a quest, since the game and Questie already show it. She still reminds you near the turn-in place, on reaching its zone, and from time to time
 - Fix: in Alt+Tab mode, the reminder for a party invite, summon, trade, duel, resurrection, ready check or queue now leaves as soon as you accept or decline
