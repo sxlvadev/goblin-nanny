@@ -4,6 +4,7 @@
 - New: **suggestions on login**. The nanny looks at your character and offers up to 3 things to do: quests ready to turn in, started quests of your level, your saved plans, a profession lagging behind or in need of a trainer, and rested XP. One click puts it on today's list, and Others shows more
 - In Alt+Tab mode the suggestions come in a small bubble; click it to open the list
 - New: `/nanny mode pick` reopens the mode choice
+- Changed: when several reminders pile up, they now share a single bubble as a list, instead of showing one after another
 - Changed: one sound for every reminder. The Sounds page is gone, and the sound switch is now in the settings
 - Changed: no more reminder the moment you complete a quest, since the game and Questie already show it. She still reminds you near the turn-in place, on reaching its zone, and from time to time
 - Fix: in Alt+Tab mode, the reminder for a party invite, summon, trade, duel, resurrection, ready check or queue now leaves as soon as you accept or decline

@@ -51,23 +51,43 @@ local function piscar()
   if DB().atPiscar and FlashClientIcon then pcall(FlashClientIcon) end
 end
 
+-- Aviso comum (bolsa, reparo, quest...) dentro da lista do que aconteceu
+local function porAviso(l, onde)
+  local x = { chave = "AVISO_" .. l.chave, texto = l.t, fala = l.fala, pose = l.pose, em = GetTime() }
+  for i, v in ipairs(lista) do if v.chave == x.chave then lista[i] = x; return end end
+  table.insert(lista, onde or #lista + 1, x)
+end
+
 local function mostrar()
   if #lista == 0 then return end
+  local a = baba.atual
+  if a and a.linhas and not baba.saindo then -- havia um aviso comum na tela: entra no mesmo balão
+    for i, l in ipairs(a.linhas) do porAviso(l, i) end
+  end
   local ult = lista[#lista]
-  local fala, pose = ult.fala, AVISOS[ult.chave][1]
+  local fala, pose = ult.fala, ult.pose or AVISOS[ult.chave][1]
   if #lista > 1 then
     local t = { L.AT_WHILE }
     for _, a in ipairs(lista) do
-      local s = L["S_" .. a.chave]
+      local s = a.texto or L["S_" .. a.chave]
       -- sem nome (o jogo às vezes esconde quem mandou), usa o rótulo curto
-      if s:find("%s", 1, true) then s = a.nome and s:gsub("%%s", function() return a.nome end) or L.C_SUSSURRO end
+      if not a.texto and s:find("%s", 1, true) then s = a.nome and s:gsub("%%s", function() return a.nome end) or L.C_SUSSURRO end
       table.insert(t, "- " .. s)
     end
     fala, pose = table.concat(t, "\n"), "juntas"
     if ult.chave == "APANHA" or ult.chave == "CAINDO" then pose = AVISOS[ult.chave][1] end
   end
-  local it = { fala = fala, pose = pose, fixo = true, dur = not DB().atFicar and 8 or nil }
+  local it = { fala = fala, pose = pose, fixo = true, dur = not DB().atFicar and math.min(18, 6 + 2 * #lista) or nil }
   if baba.recado(it) then cartao = it end
+end
+
+-- Chegou um aviso comum com o recado na tela: soma nele em vez de esperar a vez
+function at.juntar(it)
+  if not ligado() or not cartao or baba.atual ~= cartao or baba.saindo then return false end
+  porAviso(it.linhas[1])
+  mostrar()
+  ns.tocar()
+  return true
 end
 
 local function tirar(chave)

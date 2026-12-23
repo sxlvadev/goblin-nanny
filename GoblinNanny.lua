@@ -311,7 +311,7 @@ do
     local a = POSES[it.pose]
     local h = H * (it.tut and TUTORIAL or it.grande and (TAMANHOS[db.tamanho] or 0.90) or PEQUENA)
     local w = h * a
-    local larg = (it.pull and 400 or it.tut and 330 or it.grande and 350 or it.fixo and 320 or 290) * k
+    local larg = (it.pull and 400 or it.tut and 330 or it.grande and 350 or (it.fixo or it.varios) and 330 or 290) * k
     local vao = (it.grande and 30 or 24) * k -- espaço entre ela e o balão
     local cx
     if it.tut then
@@ -464,12 +464,43 @@ do
     if fazer then fazer() end
   end)
 
+  -- Troca o conteúdo do balão que já está na tela, sem sumir e voltar
+  local function trocar(it)
+    baba.atual, baba.t = it, math.min(baba.t, 0.35)
+    f:SetFrameStrata("FULLSCREEN")
+    montar(it)
+    posicionar(baba.base)
+    balao:EnableMouse(true)
+  end
+
+  -- Soma um aviso a outro que está na tela ou esperando: viram um balão só, em lista
+  local function juntar(a, it)
+    local nova, achou = it.linhas[1], false
+    for i, l in ipairs(a.linhas) do
+      if l.chave == nova.chave then a.linhas[i], achou = nova, true end
+    end
+    if not achou then table.insert(a.linhas, nova) end
+    if #a.linhas == 1 then a.fala = it.fala; return end
+    local t = { L.MANY }
+    for _, l in ipairs(a.linhas) do table.insert(t, "- " .. l.t) end
+    a.fala, a.pose, a.grande, a.varios = table.concat(t, "\n"), "juntas", false, true
+    a.dur = math.min(18, 6 + 2 * #a.linhas)
+  end
+
   local function por(it)
     it.quando = GetTime()
-    if baba.atual then
-      if #baba.fila < 4 then table.insert(baba.fila, it) end
-    else
+    local a = baba.atual
+    if ns.at.juntar(it) then return end
+    if not a then
       comecar(it)
+    elseif a.linhas and not baba.saindo then
+      juntar(a, it)
+      trocar(a)
+    elseif baba.fila[1] then
+      juntar(baba.fila[1], it)
+      baba.fila[1].quando = it.quando
+    else
+      baba.fila[1] = it
     end
   end
 
@@ -477,7 +508,7 @@ do
   function baba.recado(it)
     local a = baba.atual
     if a and (a.login or a.tut or a.pull) then return false end
-    comecar(it)
+    if a and not baba.saindo and not a.grande then trocar(it) else comecar(it) end
     return true
   end
 
@@ -485,8 +516,9 @@ do
   function baba.avisar(chave, pose, grande, d, chat)
     if chat then msg(chat) end
     if baba.combate then return end
-    por({ fala = sortear(chave, d or {}), pose = pose, grande = grande, dur = grande and 7 or 6,
-      som = true })
+    local fala = sortear(chave, d or {})
+    por({ fala = fala, pose = pose, grande = grande, dur = grande and 7 or 6, som = true,
+      linhas = { { chave = chave, t = chat or fala, fala = fala, pose = pose } } })
   end
 
   -- Alarme de pull: passa na frente de tudo e só sai quando o jogador agir
