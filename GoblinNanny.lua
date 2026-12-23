@@ -1867,18 +1867,18 @@ local aceitouEm, logPronto = 0, false
 local avisadoQ = {}      -- último aviso de "é aqui"
 local avisadoLonge = {}  -- último aviso de "é lá em tal lugar"
 local vezesPerto, vezesLonge = {}, {} -- quantas vezes já falou, pra não ser chata
-local estavaPronta, recemProntas = {}, {}
+local estavaPronta = {}
 local entregas = {} -- onde cada quest é entregue (calculado uma vez)
-local avisarRecemProntas -- definida abaixo
+local calarRecemProntas -- definida abaixo
 
 -- Guarda onde cada quest nova foi pega; esquece as que saíram do log
 local function sincronizarQuests()
   local lista, recolhido = questsDoLog()
-  local noLog = {}
+  local noLog, recem = {}, {}
   local recente = GetTime() - aceitouEm < 3
   for _, q in ipairs(lista) do
     noLog[q.id] = true
-    if logPronto and q.completa and estavaPronta[q.id] == false then table.insert(recemProntas, q) end
+    if logPronto and q.completa and estavaPronta[q.id] == false then table.insert(recem, q) end
     estavaPronta[q.id] = q.completa and true or false
     if not cdb.quests[q.id] then
       if recente then
@@ -1895,7 +1895,7 @@ local function sincronizarQuests()
       if not noLog[id] then cdb.quests[id] = nil; estavaPronta[id] = nil; entregas[id] = nil end
     end
   end
-  if #recemProntas > 0 then avisarRecemProntas() end
+  if #recem > 0 then calarRecemProntas(recem) end
 end
 
 local syncAgendado = false
@@ -2156,7 +2156,7 @@ end
 
 -- Entrega aqui do lado (a cada 2 s e ao mudar de subzona)
 local function avisoPerto()
-  if emCombate then avisoLugarPendente = true; return end
+  if emCombate then avisoLugarPendente = avisoLugarPendente or "perto"; return end
   local m, x, y = posAtual()
   local pontos, agora, lista = nil, GetTime(), {}
   for _, q in ipairs((questsDoLog())) do
@@ -2175,7 +2175,7 @@ end
 
 -- Chegou na zona: lembra das entregas daqui que ainda estão longe
 local function avisoZona()
-  if emCombate then avisoLugarPendente = true; return end
+  if emCombate then avisoLugarPendente = "zona"; return end
   local m, x, y = posAtual()
   local pontos, agora, lista = pontosNoMapa(m), GetTime(), {}
   for _, q in ipairs((questsDoLog())) do
@@ -2209,16 +2209,14 @@ local function relembrarLonge()
   falarLonge(lista)
 end
 
--- Acabou de completar uma quest: se a entrega é longe, diz onde é
-avisarRecemProntas = function()
-  if emCombate then return end -- volta a ser chamada ao sair do combate
+-- Acabou de completar uma quest: não avisa, o Questie e o próprio jogo já fazem isso.
+-- Se a entrega é ali mesmo, o aviso de "é aqui" também espera
+calarRecemProntas = function(recem)
   local m, x, y = posAtual()
-  local pontos, longe = pontosNoMapa(m), {}
-  for _, q in ipairs(recemProntas) do
-    if distancia(q, m, x, y, pontos) ~= "perto" then table.insert(longe, q) end
+  local pontos = pontosNoMapa(m)
+  for _, q in ipairs(recem) do
+    if distancia(q, m, x, y, pontos) == "perto" then avisadoQ[q.id] = GetTime() end
   end
-  recemProntas = {}
-  falarLonge(longe)
 end
 
 ---------------------------------------------------------------------------
@@ -2692,12 +2690,12 @@ ev:SetScript("OnEvent", function(_, e, arg1)
   elseif e == "PLAYER_REGEN_ENABLED" then
     emCombate = false
     baba.combate = false
-    if #recemProntas > 0 then C_Timer.After(1, avisarRecemProntas) end
     pararAlerta()
     agendarBolsa()
     if avisoLugarPendente then
+      local zona = avisoLugarPendente == "zona" -- mudar só de subzona na luta não é chegar na zona
       avisoLugarPendente = false
-      C_Timer.After(1, function() avisoZona(); avisoPerto() end)
+      C_Timer.After(1, function() if zona then avisoZona() end; avisoPerto() end)
     end
 
   elseif e == "PLAYER_STARTED_MOVING" then
