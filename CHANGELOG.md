@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.4.1 (2026-12-23)
+- Changed: she waits before reminding you to turn in a quest. Nothing for the first 5 minutes, so quests you just pick up and deliver no longer trigger a reminder
+- Changed: in Alt+Tab mode she only reminds you of what you left undone, instead of telling you right away. Repairs and trainer after 2 minutes in town, full bags and nearby turn-ins after 1 minute, and only if you still have not done it
+
 ## v1.4.0 (2026-12-23)
 - New: **suggestions on login**. The nanny looks at your character and offers up to 3 things to do: quests ready to turn in, started quests of your level, your saved plans, a profession lagging behind or in need of a trainer, and rested XP. One click puts it on today's list, and Others shows more
 - In Alt+Tab mode the suggestions come in a small bubble; click it to open the list

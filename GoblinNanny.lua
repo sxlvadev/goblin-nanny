@@ -1907,19 +1907,25 @@ local aceitouEm, logPronto = 0, false
 local avisadoQ = {}      -- último aviso de "é aqui"
 local avisadoLonge = {}  -- último aviso de "é lá em tal lugar"
 local vezesPerto, vezesLonge = {}, {} -- quantas vezes já falou, pra não ser chata
-local estavaPronta = {}
+local prontaDesde = {} -- quando a quest ficou pronta (as de só pegar e entregar já nascem prontas)
+local pertoDesde = {}  -- desde quando está do lado de quem recebe
 local entregas = {} -- onde cada quest é entregue (calculado uma vez)
-local calarRecemProntas -- definida abaixo
+
+-- A babá lembra, não apressa. Quest: só depois de um tempo pronta. No modo Alt+Tab, em tudo, ela ainda
+-- espera um pouco no lugar e só fala se a pessoa continuar sem fazer
+local ESPERA = { quest = 300, perto = 60, zona = 60, cidade = 120, bolsa = 60 }
+local function madura(q)
+  return q.completa and prontaDesde[q.id] and GetTime() - prontaDesde[q.id] >= ESPERA.quest
+end
 
 -- Guarda onde cada quest nova foi pega; esquece as que saíram do log
 local function sincronizarQuests()
   local lista, recolhido = questsDoLog()
-  local noLog, recem = {}, {}
+  local noLog = {}
   local recente = GetTime() - aceitouEm < 3
   for _, q in ipairs(lista) do
     noLog[q.id] = true
-    if logPronto and q.completa and estavaPronta[q.id] == false then table.insert(recem, q) end
-    estavaPronta[q.id] = q.completa and true or false
+    prontaDesde[q.id] = q.completa and (prontaDesde[q.id] or GetTime()) or nil
     if not cdb.quests[q.id] then
       if recente then
         local m, x, y = posAtual()
@@ -1932,10 +1938,9 @@ local function sincronizarQuests()
   -- Com algum cabeçalho recolhido o log não mostra todas as quests: não apaga nada
   if logPronto and not recolhido and #lista > 0 then
     for id in pairs(cdb.quests) do
-      if not noLog[id] then cdb.quests[id] = nil; estavaPronta[id] = nil; entregas[id] = nil end
+      if not noLog[id] then cdb.quests[id], prontaDesde[id], pertoDesde[id], entregas[id] = nil, nil, nil, nil end
     end
   end
-  if #recem > 0 then calarRecemProntas(recem) end
 end
 
 local syncAgendado = false
@@ -2200,13 +2205,16 @@ local function avisoPerto()
   local m, x, y = posAtual()
   local pontos, agora, lista = nil, GetTime(), {}
   for _, q in ipairs((questsDoLog())) do
-    if q.completa then
+    if madura(q) then
       pontos = pontos or pontosNoMapa(m)
       local passou = agora - (avisadoQ[q.id] or -1000)
       if distancia(q, m, x, y, pontos) ~= "perto" then
+        pertoDesde[q.id] = nil
         if passou > 600 then vezesPerto[q.id] = 0 end -- foi embora: numa próxima visita pode falar de novo
-      elseif (vezesPerto[q.id] or 0) < 2 and passou >= 300 then
-        table.insert(lista, q)
+      else
+        pertoDesde[q.id] = pertoDesde[q.id] or agora
+        local esperou = db.modo ~= "alttab" or agora - pertoDesde[q.id] >= ESPERA.perto
+        if esperou and (vezesPerto[q.id] or 0) < 2 and passou >= 300 then table.insert(lista, q) end
       end
     end
   end
@@ -2219,7 +2227,7 @@ local function avisoZona()
   local m, x, y = posAtual()
   local pontos, agora, lista = pontosNoMapa(m), GetTime(), {}
   for _, q in ipairs((questsDoLog())) do
-    if q.completa and (avisadoLonge[q.id] or -1000) < agora - 900
+    if madura(q) and (avisadoLonge[q.id] or -1000) < agora - 900
         and distancia(q, m, x, y, pontos) == "zona" then
       table.insert(lista, q)
     end
@@ -2247,16 +2255,6 @@ local function relembrarLonge()
   if not vencida then return end
   for _, q in ipairs(lista) do vezesLonge[q.id] = (vezesLonge[q.id] or 0) + 1 end
   falarLonge(lista)
-end
-
--- Acabou de completar uma quest: não avisa, o Questie e o próprio jogo já fazem isso.
--- Se a entrega é ali mesmo, o aviso de "é aqui" também espera
-calarRecemProntas = function(recem)
-  local m, x, y = posAtual()
-  local pontos = pontosNoMapa(m)
-  for _, q in ipairs(recem) do
-    if distancia(q, m, x, y, pontos) == "perto" then avisadoQ[q.id] = GetTime() end
-  end
 end
 
 ---------------------------------------------------------------------------
@@ -2348,7 +2346,14 @@ local function checarBolsa()
     bolsaAvisada = false
   elseif not bolsaAvisada and not emCombate then
     bolsaAvisada = true
-    avisarBolsa(l)
+    if db.modo ~= "alttab" then avisarBolsa(l); return end
+    local function lembrar()
+      if emCombate then C_Timer.After(10, lembrar); return end
+      l = espacosLivres()
+      if l > db.bolsaMin then bolsaAvisada = false
+      elseif not (IsResting() and not IsInInstance()) then avisarBolsa(l) end
+    end
+    C_Timer.After(ESPERA.bolsa, lembrar)
   end
 end
 
@@ -2509,7 +2514,7 @@ local function checar()
       naCidade = true
       if agora - ultimoLembreteCidade > 300 then
         ultimoLembreteCidade = agora
-        C_Timer.After(1.5, function() if naCidade then lembretesCidade() end end)
+        C_Timer.After(alttab and ESPERA.cidade or 1.5, function() if naCidade then lembretesCidade() end end)
       end
     end
   else
@@ -2691,7 +2696,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     agendarSync()
   elseif e == "QUEST_TURNED_IN" or e == "QUEST_REMOVED" then
     if arg1 then -- zera tudo dela: a mesma quest pode ser pega de novo (repetíveis)
-      cdb.quests[arg1], entregas[arg1], estavaPronta[arg1] = nil, nil, nil
+      cdb.quests[arg1], entregas[arg1], prontaDesde[arg1], pertoDesde[arg1] = nil, nil, nil, nil
       avisadoQ[arg1], avisadoLonge[arg1], vezesPerto[arg1], vezesLonge[arg1] = nil, nil, nil, nil
     end
   elseif e == "PLAYER_ENTER_COMBAT" then
@@ -2703,7 +2708,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
   elseif e == "STOP_AUTOREPEAT_SPELL" then
     autoRepetindo = false; acao()
   elseif e == "ZONE_CHANGED_NEW_AREA" then
-    C_Timer.After(2, function() avisoZona(); avisoPerto() end)
+    C_Timer.After(db.modo == "alttab" and ESPERA.zona or 2, function() avisoZona(); avisoPerto() end)
   elseif e == "ZONE_CHANGED" or e == "ZONE_CHANGED_INDOORS" then
     avisoPerto()
 
@@ -2715,7 +2720,9 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     local n = UnitLevel("player")
     cdb.treinou = n - n % 2
   elseif e == "PLAYER_LEVEL_UP" then
-    if naCidade and arg1 % 2 == 0 then lembretesCidade(arg1) end
+    if naCidade and arg1 % 2 == 0 then
+      C_Timer.After(db.modo == "alttab" and ESPERA.cidade or 0, function() if naCidade then lembretesCidade(arg1) end end)
+    end
 
   elseif e == "PLAYER_REGEN_DISABLED" then
     emCombate = true
