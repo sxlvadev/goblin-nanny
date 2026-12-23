@@ -1913,7 +1913,7 @@ local entregas = {} -- onde cada quest é entregue (calculado uma vez)
 
 -- A babá lembra, não apressa. Quest: só depois de um tempo pronta. No modo Alt+Tab, em tudo, ela ainda
 -- espera um pouco no lugar e só fala se a pessoa continuar sem fazer
-local ESPERA = { quest = 300, perto = 60, zona = 60, cidade = 120, bolsa = 60 }
+local ESPERA = { quest = 300, perto = 60, zona = 10, cidade = 120 }
 local function madura(q)
   return q.completa and prontaDesde[q.id] and GetTime() - prontaDesde[q.id] >= ESPERA.quest
 end
@@ -2321,7 +2321,14 @@ end
 local bolsaAvisada = false
 local ultimoLembreteCidade = -1000
 
--- Ao chegar na cidade: reparo, trainer (níveis pares) e bolsa
+-- Ao chegar na cidade: bolsa, reparo e trainer (níveis pares)
+local function lembreteBolsaCidade()
+  local l = espacosLivres()
+  if l <= db.bolsaMin then
+    avisarBolsa(l)
+    bolsaAvisada = true
+  end
+end
 local function lembretesCidade(nivel)
   local pior = piorDurabilidade()
   if pior and pior < db.reparoPct then
@@ -2332,11 +2339,6 @@ local function lembretesCidade(nivel)
   if par >= 2 and (cdb.treinou or 0) < par then
     baba.avisar("TRAINER", "cidade", false, { n = par }, string.format(L.CITY_TRAINER, par))
   end
-  local l = espacosLivres()
-  if l <= db.bolsaMin then
-    avisarBolsa(l)
-    bolsaAvisada = true
-  end
 end
 
 local function checarBolsa()
@@ -2346,14 +2348,7 @@ local function checarBolsa()
     bolsaAvisada = false
   elseif not bolsaAvisada and not emCombate then
     bolsaAvisada = true
-    if db.modo ~= "alttab" then avisarBolsa(l); return end
-    local function lembrar()
-      if emCombate then C_Timer.After(10, lembrar); return end
-      l = espacosLivres()
-      if l > db.bolsaMin then bolsaAvisada = false
-      elseif not (IsResting() and not IsInInstance()) then avisarBolsa(l) end
-    end
-    C_Timer.After(ESPERA.bolsa, lembrar)
+    avisarBolsa(l)
   end
 end
 
@@ -2514,6 +2509,7 @@ local function checar()
       naCidade = true
       if agora - ultimoLembreteCidade > 300 then
         ultimoLembreteCidade = agora
+        C_Timer.After(1.5, function() if naCidade then lembreteBolsaCidade() end end)
         C_Timer.After(alttab and ESPERA.cidade or 1.5, function() if naCidade then lembretesCidade() end end)
       end
     end

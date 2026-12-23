@@ -2,7 +2,8 @@
 
 ## v1.4.1 (2026-12-23)
 - Changed: she waits before reminding you to turn in a quest. Nothing for the first 5 minutes, so quests you just pick up and deliver no longer trigger a reminder
-- Changed: in Alt+Tab mode she only reminds you of what you left undone, instead of telling you right away. Repairs and trainer after 2 minutes in town, full bags and nearby turn-ins after 1 minute, and only if you still have not done it
+- Changed: in Alt+Tab mode she only reminds you of what you left undone, instead of telling you right away. Repairs and trainer after 2 minutes in town, nearby turn-ins after 1 minute, and only if you still have not done it. Full bags are still announced right away
+- Changed: the flag taken sound is now only for the pull alarm and for when something is hitting you. Other reminders use the raid warning sound
 
 ## v1.4.0 (2026-12-23)
 - New: **suggestions on login**. The nanny looks at your character and offers up to 3 things to do: quests ready to turn in, started quests of your level, your saved plans, a profession lagging behind or in need of a trainer, and rested XP. One click puts it on today's list, and Others shows more

@@ -8,7 +8,7 @@ local COR, TINTA, VINHO, AREIA = ui.COR, ui.TINTA, ui.VINHO, ui.AREIA
 local function DB() return GoblinNannyDB end
 
 ---------------------------------------------------------------------------
--- Som: um só pra todos os avisos, o da bandeira tomada (wowhead.com/sound=9378)
+-- Som: o da bandeira tomada (wowhead.com/sound=9378) no pull e quando estão batendo; raid warning no resto
 ---------------------------------------------------------------------------
 -- O Forever não tem o número 9378 no PlaySound, então toca pelo arquivo
 local SONS = {
@@ -21,11 +21,13 @@ function ns.tocar(pull)
   if not DB().sonsOn then return end
   if not pull and GetTime() - tocouEm < 2 then return end -- avisos juntos tocam uma vez só
   tocouEm = GetTime()
-  for _, arquivo in ipairs(SONS) do
-    local ok, tocou = pcall(PlaySoundFile, arquivo, "Master")
-    if ok and tocou then return end
+  if pull then
+    for _, arquivo in ipairs(SONS) do
+      local ok, tocou = pcall(PlaySoundFile, arquivo, "Master")
+      if ok and tocou then return end
+    end
   end
-  PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master") -- nenhum existe neste cliente
+  PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master")
 end
 
 ---------------------------------------------------------------------------
@@ -126,7 +128,7 @@ function at.chamar(chave, nome, jaParado)
   table.insert(lista, { chave = chave, nome = nome, fala = baba.sortear(chave, { q = nome }), em = GetTime(), repetir = a[4] })
   mostrar()
   piscar()
-  if a[3] then ns.tocar() end
+  if a[3] then ns.tocar(chave == "APANHA") end
 end
 
 -- Em combate e sem agir (quem mede é o laço principal)
@@ -172,7 +174,7 @@ function at.exemplo()
   table.insert(lista, { chave = c, fala = baba.sortear(c, {}), em = GetTime(), exemplo = true })
   mostrar()
   piscar()
-  if AVISOS[c][3] then ns.tocar() end
+  if AVISOS[c][3] then ns.tocar(c == "APANHA") end
 end
 
 local function voltou()
@@ -245,7 +247,7 @@ local function checar()
     if x.repetir and agora - x.em >= 10 then
       x.repetir = nil
       piscar()
-      if AVISOS[x.chave][3] then ns.tocar() end
+      if AVISOS[x.chave][3] then ns.tocar(x.chave == "APANHA") end
     end
   end
 end
