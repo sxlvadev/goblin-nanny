@@ -244,7 +244,7 @@ do
   -- largura / altura de cada desenho (as texturas são quadradas)
   local POSES = {
     entrada = 0.6743, tutorial = 0.7070, pull = 0.815, cidade = 0.7487, bracos = 0.6499,
-    bolsa = 0.6833, quest = 0.6671, pausa = 0.6611,
+    bolsa = 0.6833, quest = 0.6743, pausa = 0.6611,
     voo = 0.6845, fabricou = 0.7023, grupo = 0.7088, convite = 0.6782, sussurro = 0.7298,
     apanhando = 0.6838, inativo = 0.7097, juntas = 0.6743,
   }
@@ -313,17 +313,21 @@ do
     local w = h * a
     local larg = (it.pull and 400 or it.tut and 330 or it.grande and 350 or (it.fixo or it.varios) and 330 or 290) * k
     local vao = (it.grande and 30 or 24) * k -- espaço entre ela e o balão
+    -- com um convite, summon ou outra pergunta do jogo na tela, vai pro lado e mais embaixo, pra não cobrir os botões
+    local canto = not it.grande and (it.canto or (StaticPopup1 and StaticPopup1:IsShown())) and true or false
     local cx
     if it.tut then
       dir = false
       cx = w / 2 + 12 * k
     elseif it.grande then
       cx = math.max(w / 2 + 8, W * 0.28)
+    elseif canto then
+      cx = w / 2 + 12 * k
     else
       cx = (W - w - vao - larg) / 2 + w / 2 -- ela e o balão juntos, no centro
     end
     if dir then cx = W - cx end
-    baba.base = it.grande and -h * 0.03 or H * 0.60 -- as pequenas ficam na altura dos avisos do jogo
+    baba.base = it.grande and -h * 0.03 or H * (canto and 0.30 or 0.60) -- as pequenas ficam na altura dos avisos do jogo
     baba.cx, baba.h = cx, h
     goblin:SetTexture(MIDIA .. it.pose)
     goblin:SetTexCoord(dir and 1 or 0, dir and 0 or 1, 0, 1)

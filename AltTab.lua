@@ -77,7 +77,10 @@ local function mostrar()
     fala, pose = table.concat(t, "\n"), "juntas"
     if ult.chave == "APANHA" or ult.chave == "CAINDO" then pose = AVISOS[ult.chave][1] end
   end
-  local it = { fala = fala, pose = pose, fixo = true, dur = not DB().atFicar and math.min(18, 6 + 2 * #lista) or nil }
+  -- convite, summon, ready check: o jogo abre a pergunta no meio da tela. Já no canto, fica lá até sair
+  local canto = cartao and cartao.canto or false
+  for _, x in ipairs(lista) do if x.chave == "CONVITE" or x.chave == "GRUPO" then canto = true end end
+  local it = { fala = fala, pose = pose, canto = canto, fixo = true, dur = not DB().atFicar and math.min(18, 6 + 2 * #lista) or nil }
   if baba.recado(it) then cartao = it end
 end
 

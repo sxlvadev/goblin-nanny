@@ -9,6 +9,8 @@
 - Changed: no more reminder the moment you complete a quest, since the game and Questie already show it. She still reminds you near the turn-in place, on reaching its zone, and from time to time
 - Fix: in Alt+Tab mode, the reminder for a party invite, summon, trade, duel, resurrection, ready check or queue now leaves as soon as you accept or decline
 - Fix: in Alt+Tab mode, she no longer says something is hitting you while you are fighting. Once you act in a fight, she only calls if you do nothing for 20 seconds
+- Changed: invite, summon and ready check reminders show up in the lower corner, away from the game's own question
+- Changed: new picture for finished quests
 - Fix: small reminders no longer show up behind the settings window
 
 ## v1.3.0 (2026-12-22)
