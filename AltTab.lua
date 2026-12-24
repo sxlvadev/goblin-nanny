@@ -52,6 +52,9 @@ local lista = {}         -- o que aconteceu desde que o jogador parou
 local cartao             -- o recado que está na tela
 local mexeu = GetTime()  -- última vez que o jogador se mexeu de verdade
 local pousouEm = -1000
+local chamou = {}        -- última vez de cada chamado
+-- vida cheia e sussurro acontecem toda hora: { segundos parado, segundos entre um chamado e outro }
+local RARO = { VIDA = { 20, 600 }, SUSSURRO = { 15, 180 } }
 
 local function ligado() return DB() and DB().modo == "alttab" end
 local function parado() return ui.movendo() and 0 or GetTime() - mexeu end
@@ -117,7 +120,10 @@ end
 function at.chamar(chave, nome, jaParado)
   local a = AVISOS[chave]
   if not ligado() or not DB()[a[2]] then return end
-  if not jaParado and parado() < DB().atSeg then return end
+  local raro = DB().calmaMin > 0 and RARO[chave] or nil
+  if not jaParado and parado() < math.max(DB().atSeg, raro and raro[1] or 0) then return end
+  if raro and GetTime() - (chamou[chave] or -1000) < raro[2] then return end
+  chamou[chave] = GetTime()
   for i, x in ipairs(lista) do
     if x.chave == chave then
       if chave ~= "SUSSURRO" then return end -- já avisou e ele ainda não voltou
@@ -260,7 +266,7 @@ for _, nome in ipairs({
   "PLAYER_ENTERING_WORLD", "PLAYER_STARTED_MOVING", "PLAYER_REGEN_ENABLED", "PLAYER_FLAGS_CHANGED", "PLAYER_CAMPING",
   "READY_CHECK", "LFG_PROPOSAL_SHOW", "LFG_LIST_APPLICATION_STATUS_UPDATED", "UPDATE_BATTLEFIELD_STATUS",
   "PARTY_INVITE_REQUEST", "CONFIRM_SUMMON", "TRADE_SHOW", "RESURRECT_REQUEST", "DUEL_REQUESTED",
-  "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER",
+  "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER_INFORM", "GLOBAL_MOUSE_DOWN",
   "PARTY_INVITE_CANCEL", "GROUP_JOINED", "CANCEL_SUMMON", "TRADE_CLOSED", "DUEL_FINISHED", "PLAYER_ALIVE", "PLAYER_UNGHOST",
   "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "LFG_PROPOSAL_DONE", "LFG_PROPOSAL_FAILED", "LFG_PROPOSAL_SUCCEEDED",
 }) do
@@ -309,6 +315,10 @@ local TRATA = {
     if quem and Ambiguate then quem = Ambiguate(quem, "short") end
     at.chamar("SUSSURRO", quem)
   end,
+  -- clicou no jogo ou respondeu alguém: está aqui. O recado fica, porque o clique pode ser só pra voltar à janela
+  GLOBAL_MOUSE_DOWN = function() mexeu = GetTime() end,
+  CHAT_MSG_WHISPER_INFORM = function() mexeu = GetTime() end,
+  CHAT_MSG_BN_WHISPER_INFORM = function() mexeu = GetTime() end,
   CHAT_MSG_BN_WHISPER = function() at.chamar("SUSSURRO") end,
   -- fabricar lança uma magia por peça, e isso não é o jogador voltando
   UNIT_SPELLCAST_SENT = function() if not ui.ativ.prof and not oficio.inicio then voltou() end end,
@@ -383,6 +393,7 @@ do
   linha(412, -378, L.CFG_REPAIR); num(412, -378, "reparoPct", 5, 0, 100, false, "%")
   linha(412, -422, L.CFG_BAG);    num(412, -422, "bolsaMin", 1, 0, 40, false, "")
   linha(412, -466, L.SUG_ON);     liga(412, -466, "sugOn")
+  linha(412, -510, L.CALM);       num(412, -510, "calmaMin", 5, 5, 60, true, "min")
 end
 
 ---------------------------------------------------------------------------

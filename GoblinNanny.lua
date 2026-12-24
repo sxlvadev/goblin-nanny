@@ -20,7 +20,8 @@ local PADRAO = {
   questMin    = 30,      -- relembrar entregas longe a cada tantos minutos; 0 desliga
   -- modo Alt+Tab (AltTab.lua): o que ela chama e como
   atVoo = true, atFabrica = true, atVida = true, atGrupo = true, atConvite = true, atSussurro = true, atApanha = true, atCaindo = true,
-  atPiscar = true, atFicar = true, atQuests = true, atSeg = 5,
+  atPiscar = true, atFicar = true, atQuests = true, atSeg = 15,
+  calmaMin    = 10,      -- no máximo um balão de lembrete a cada tantos minutos; 0 fala tudo na hora
   sonsOn = true,
   sugOn = true,          -- sugestões do que fazer ao entrar
   questRaio   = 0.035,   -- distância (no mapa da zona) pra avisar de quest pronta
@@ -521,13 +522,56 @@ do
   end
 
   -- Aviso normal. O chat recebe a versão direta, com todos os dados.
-  function baba.avisar(chave, pose, grande, d, chat)
+  -- Fala na hora, sem olhar a calma
+  function baba.falar(chave, pose, grande, d, chat)
     if chat then msg(chat) end
     if baba.combate then return end
     local fala = sortear(chave, d or {})
     por({ fala = fala, pose = pose, grande = grande, dur = grande and 7 or 6, som = true,
       linhas = { { chave = chave, t = chat or fala, fala = fala, pose = pose } } })
   end
+
+  -- Calma: um balão de lembrete a cada db.calmaMin minutos, e o mesmo assunto só volta depois de um bom tempo.
+  -- Os chamados do Alt+Tab e o alarme de pull não passam por aqui
+  local MESMO = { QUESTS = "QUEST", LONGE = "QUEST", LONGES = "QUEST" }
+  local REPETE = { REPARO = 45, TRAINER = 45, BOLSA = 15, CHEIA = 15, QUEST = 20, CIDADE = 20, MUNDO = 20, FILA = 20,
+    JANELA = 15, LEILAO = 15, PROF = 10, PAUSA = 0 }
+  local JA = { BOLSA = true, CHEIA = true, PAUSA = true } -- não esperam o intervalo entre balões
+  local falouEm, ultimaVez, espera = -100000, {}, {}
+
+  local function podeFalar(chave)
+    local agora, k = GetTime(), MESMO[chave] or chave
+    if agora - (ultimaVez[k] or -100000) < (REPETE[k] or 0) * 60 then return false end
+    local passou = agora - falouEm
+    return JA[k] or passou < 6 or passou >= db.calmaMin * 60 -- logo em seguida entra no mesmo balão
+  end
+  local function falarAgora(chave, ...)
+    falouEm, ultimaVez[MESMO[chave] or chave] = GetTime(), GetTime()
+    baba.falar(chave, ...)
+  end
+
+  -- vale(): o assunto ainda faz sentido? Com ela o lembrete espera a vez; sem ela, fora de hora ele se perde
+  function baba.avisar(chave, pose, grande, d, chat, vale)
+    if (db.calmaMin or 0) <= 0 then baba.falar(chave, pose, grande, d, chat); return end
+    if not baba.combate and podeFalar(chave) then
+      espera[chave] = nil
+      falarAgora(chave, pose, grande, d, chat)
+    elseif vale then
+      espera[chave] = { pose, grande, d, chat, vale }
+    end
+  end
+  function baba.soltar()
+    if baba.combate or not next(espera) then return end
+    for chave, e in pairs(espera) do
+      if not e[5]() then
+        espera[chave] = nil
+      elseif podeFalar(chave) then
+        espera[chave] = nil
+        falarAgora(chave, e[1], e[2], e[3], e[4])
+      end
+    end
+  end
+  function baba.acalmar() falouEm, ultimaVez, espera = -100000, {}, {} end
 
   -- Alarme de pull: passa na frente de tudo e só sai quando o jogador agir
   function baba.pull()
@@ -1378,7 +1422,7 @@ do
     { 412, -216, L.GRP_FORGET, {
       { L.CFG_QUEST, num, "questMin", 5, 5, 240, true, "min" }, { L.CFG_REPAIR, num, "reparoPct", 5, 0, 100, false, "%" },
       { L.CFG_BAG, num, "bolsaMin", 1, 0, 40, false, "" }, { L.CFG_BREAK, num, "pausaMin", 15, 15, 600, true, "min" },
-      { L.SUG_ON, liga, "sugOn" } } },
+      { L.SUG_ON, liga, "sugOn" }, { L.CALM, num, "calmaMin", 5, 5, 60, true, "min" } } },
   }
   for _, g in ipairs(GRUPOS) do
     local x, y = g[1], g[2]
@@ -2162,6 +2206,16 @@ local function nomesDe(lista)
   return listar(nomes)
 end
 
+-- Nenhuma foi entregue nesse meio tempo (e, se for o caso, ele continua do lado de quem recebe)
+local function aindaVale(lista, perto)
+  return function()
+    for _, q in ipairs(lista) do
+      if not prontaDesde[q.id] or (perto and not pertoDesde[q.id]) then return false end
+    end
+    return true
+  end
+end
+
 local function falarPerto(lista)
   if #lista == 0 or (db.modo == "alttab" and not db.atQuests) then return end
   for _, q in ipairs(lista) do
@@ -2170,9 +2224,9 @@ local function falarPerto(lista)
   end
   local chat = string.format(L.QUEST_NEAR, nomesDe(lista))
   if #lista == 1 then
-    baba.avisar("QUEST", "quest", false, { q = ns.destacar(lista[1].titulo) }, chat)
+    baba.avisar("QUEST", "quest", false, { q = ns.destacar(lista[1].titulo) }, chat, aindaVale(lista, true))
   else
-    baba.avisar("QUESTS", "quest", false, { n = #lista }, chat)
+    baba.avisar("QUESTS", "quest", false, { n = #lista }, chat, aindaVale(lista, true))
   end
 end
 
@@ -2182,7 +2236,7 @@ local function falarLonge(lista)
   if #lista == 1 then
     local q, l = lista[1], lugar(lista[1])
     baba.avisar("LONGE", "quest", false, { q = ns.destacar(q.titulo), l = l },
-      l and string.format(L.QUEST_ZONE_ONE, 1, l, nomesDe(lista)) or nomesDe(lista))
+      l and string.format(L.QUEST_ZONE_ONE, 1, l, nomesDe(lista)) or nomesDe(lista), aindaVale(lista))
     return
   end
   -- várias: o lugar só entra na fala se for o mesmo pra todas
@@ -2196,7 +2250,7 @@ local function falarLonge(lista)
     l = z
   end
   baba.avisar("LONGES", "quest", false, { n = #lista, l = l },
-    l and string.format(L.QUEST_ZONE_MANY, #lista, l, nomesDe(lista)) or nomesDe(lista))
+    l and string.format(L.QUEST_ZONE_MANY, #lista, l, nomesDe(lista)) or nomesDe(lista), aindaVale(lista))
 end
 
 -- Entrega aqui do lado (a cada 2 s e ao mudar de subzona)
@@ -2332,12 +2386,14 @@ end
 local function lembretesCidade(nivel)
   local pior = piorDurabilidade()
   if pior and pior < db.reparoPct then
-    baba.avisar("REPARO", "cidade", false, { n = math.floor(pior) }, string.format(L.CITY_REPAIR, math.floor(pior)))
+    baba.avisar("REPARO", "cidade", false, { n = math.floor(pior) }, string.format(L.CITY_REPAIR, math.floor(pior)),
+      function() return IsResting() and (piorDurabilidade() or 100) < db.reparoPct end)
   end
   nivel = nivel or UnitLevel("player")
   local par = nivel - nivel % 2
   if par >= 2 and (cdb.treinou or 0) < par then
-    baba.avisar("TRAINER", "cidade", false, { n = par }, string.format(L.CITY_TRAINER, par))
+    baba.avisar("TRAINER", "cidade", false, { n = par }, string.format(L.CITY_TRAINER, par),
+      function() return IsResting() and (cdb.treinou or 0) < par end)
   end
 end
 
@@ -2549,6 +2605,8 @@ local function checar()
     proxDesvio = agora + db.desvioMin * 60
   end
 
+  baba.soltar()
+
   -- Quests prontas por perto (a cada 2 s)
   tQuest = tQuest + 0.25
   if tQuest >= 2 then
@@ -2641,6 +2699,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     cdb.quests = cdb.quests or {}
     cdb.planos = cdb.planos or {}
     baba.devolver()
+    if db.calmaMin == nil and db.atSeg == 5 then db.atSeg = nil end -- 1.4.1: 5 s parado era pouco pra dizer que saiu
     for k, v in pairs(PADRAO) do if db[k] == nil then db[k] = v end end
     db.sons = nil -- 1.3 tinha um som por função
     if db.versao and not db.modo then db.modo = "foco" end -- quem já usava continua no modo de sempre
@@ -2855,7 +2914,7 @@ SlashCmdList.GOBLINNANNY = function(entrada)
     local d = D[tonumber(resto) or math.random(#D)] or D[1]
     baba.pararTutorial()
     baba.limpar()
-    baba.avisar(d[1], d[2], d[3], { n = d[4], g = meta, q = "Panther Mastery", l = "Booty Bay" })
+    baba.falar(d[1], d[2], d[3], { n = d[4], g = meta, q = "Panther Mastery", l = "Booty Bay" })
   elseif cmd == "tutorial" then
     janelas.tutorial()
   elseif cmd == "planos" then
