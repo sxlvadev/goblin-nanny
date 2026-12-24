@@ -315,6 +315,21 @@ local function souEu(nome)
   return ok and r
 end
 
+local function curto(nome)
+  if type(nome) ~= "string" or (issecretvalue and issecretvalue(nome)) or nome == "" then return end
+  return Ambiguate and Ambiguate(nome, "short") or nome
+end
+
+-- Respondeu o sussurro: tira o recado da tela, a não ser que a resposta tenha sido pra outra pessoa
+local function respondeu(_, quem)
+  presente()
+  quem = curto(quem)
+  for _, x in ipairs(lista) do
+    if x.chave == "SUSSURRO" and x.nome and quem and x.nome ~= quem then return end
+  end
+  resolveu("SUSSURRO")
+end
+
 local TRATA = {
   PLAYER_ENTERING_WORLD = function() mexeu = GetTime(); voando = UnitOnTaxi("player") and true or false end,
   PLAYER_STARTED_MOVING = voltou,
@@ -345,14 +360,12 @@ local TRATA = {
   RESURRECT_REQUEST = function() at.chamar("CONVITE") end,
   DUEL_REQUESTED = function() at.chamar("CONVITE") end,
   CHAT_MSG_WHISPER = function(_, quem)
-    if type(quem) ~= "string" or (issecretvalue and issecretvalue(quem)) or quem == "" then quem = nil end
-    if quem and Ambiguate then quem = Ambiguate(quem, "short") end
-    at.chamar("SUSSURRO", quem)
+    at.chamar("SUSSURRO", curto(quem))
   end,
   -- clicou no jogo ou respondeu alguém: está aqui. O recado fica, porque o clique pode ser só pra voltar à janela
   GLOBAL_MOUSE_DOWN = presente,
-  CHAT_MSG_WHISPER_INFORM = presente,
-  CHAT_MSG_BN_WHISPER_INFORM = presente,
+  CHAT_MSG_WHISPER_INFORM = respondeu,
+  CHAT_MSG_BN_WHISPER_INFORM = function() respondeu() end, -- nome da Battle.net não bate com o do personagem
   CHAT_MSG_BN_WHISPER = function() at.chamar("SUSSURRO") end,
   -- fabricar lança uma magia por peça, e isso não é o jogador voltando
   UNIT_SPELLCAST_SENT = function() if not ui.ativ.prof and not oficio.inicio then voltou() end end,

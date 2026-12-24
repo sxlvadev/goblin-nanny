@@ -4,6 +4,7 @@
 - Changed: the two modes now feel different. **Focus** insists: she speaks right away and repeats. **Alt+Tab** only reminds: one minute of rest between bubbles, each thing once per visit, and she drops it if you already did it or left the place
 - Changed: Alt+Tab calls now wait for you. 30 seconds standing still after a flight, 10 seconds without answering an invite, summon, trade or whisper, 10 seconds after crafting ends, and 5 seconds for a ready check or queue. If you react before that, she says nothing
 - Changed: something hitting you calls after 3 seconds if you did not react, or 10 seconds if you were already fighting
+- Fix: the whisper reminder now leaves the screen as soon as you reply
 - Changed: full health and mana calls you at most every 10 minutes, whispers every 3
 - Changed: she waits before reminding you to turn in a quest. Nothing for the first 5 minutes, so quests you just pick up and deliver no longer trigger a reminder
 - Changed: in Alt+Tab mode, repairs and trainer come up after 2 minutes in town, and nearby turn-ins after 20 seconds there. Full bags are still announced right away
