@@ -530,7 +530,8 @@ do
       linhas = { { chave = chave, t = chat or fala, fala = fala, pose = pose } } })
   end
 
-  -- O Foco cobra: fala na hora e repete. O Alt+Tab só lembra: deixa um respiro entre um balão e outro.
+  -- Nos dois modos, um respiro entre um balão de lembrete e outro. O Foco cobra: repete, e bronca não espera.
+  -- O Alt+Tab só lembra: o mesmo assunto demora a voltar.
   -- Os chamados (voo, convite...) e o alarme de pull não passam por aqui
   local RESPIRO = 60
   local MESMO = { QUESTS = "QUEST", LONGE = "QUEST", LONGES = "QUEST", CHEIA = "BOLSA" }
@@ -540,7 +541,7 @@ do
 
   local function podeFalar(chave)
     local agora, k = GetTime(), MESMO[chave] or chave
-    if agora - (ultimaVez[k] or -100000) < (REPETE[k] or 0) then return false end
+    if db.modo == "alttab" and agora - (ultimaVez[k] or -100000) < (REPETE[k] or 0) then return false end
     local passou = agora - falouEm
     return JA[chave] or passou < 6 or passou >= RESPIRO -- logo em seguida entra no mesmo balão
   end
@@ -552,8 +553,8 @@ do
 
   -- vale(): o assunto ainda faz sentido? Com ela o lembrete espera a vez; sem ela, fora de hora ele se perde
   function baba.avisar(chave, pose, grande, d, chat, vale)
-    if db.modo ~= "alttab" then baba.falar(chave, pose, grande, d, chat); return end
-    if not baba.combate and not ns.at.noVoo() and podeFalar(chave) then
+    local bronca = db.modo ~= "alttab" and not vale
+    if not baba.combate and not ns.at.noVoo() and (bronca or podeFalar(chave)) then
       espera[chave] = nil
       falarAgora(chave, pose, grande, d, chat)
     elseif vale then

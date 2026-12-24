@@ -1,7 +1,7 @@
 # Changelog
 
 ## v1.4.1 (2026-12-23)
-- Changed: the two modes now feel different. **Focus** insists: she speaks right away and repeats. **Alt+Tab** only reminds: one minute of rest between bubbles, each thing once per visit, and she drops it if you already did it or left the place
+- Changed: the two modes now feel different. **Focus** insists and repeats. **Alt+Tab** only reminds, each thing once per visit. In both, quest, repair and trainer reminders rest one minute between bubbles, and she drops them if you already did it or left the place
 - Changed: Alt+Tab calls now wait for you. 30 seconds standing still after a flight, 10 seconds without answering an invite, summon, trade or whisper, 10 seconds after crafting ends, and 5 seconds for a ready check or queue. If you react before that, she says nothing
 - Changed: something hitting you calls after 3 seconds if you did not react, or 10 seconds if you were already fighting
 - Changed: in Alt+Tab mode whispers and reminders wait while you are on a flight path and come with the landing message. Only invites, summons and queues still call you, since they expire

@@ -140,7 +140,7 @@ local function chamarJa(chave, nome)
 end
 
 -- No voo, o que não é pergunta com prazo espera a mensagem de que ele chegou (ou ele voltar a se mexer)
-function at.noVoo() return voando or agenda.VOO ~= nil end
+function at.noVoo() return ligado() and (voando or agenda.VOO ~= nil) end
 
 function at.chamar(chave, nome)
   if not ligado() or not DB()[AVISOS[chave][2]] then return end
