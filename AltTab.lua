@@ -53,8 +53,11 @@ local cartao             -- o recado que está na tela
 local mexeu = GetTime()  -- última vez que o jogador se mexeu de verdade
 local pousouEm = -1000
 local chamou = {}        -- última vez de cada chamado
--- vida cheia e sussurro acontecem toda hora: { segundos parado, segundos entre um chamado e outro }
-local RARO = { VIDA = { 20, 600 }, SUSSURRO = { 15, 180 } }
+local agenda = {}        -- chamados esperando: chave -> { em, nome }
+-- segundos sem reação até chamar. Se ele voltar ou responder antes, não chama
+local DEPOIS = { VOO = 30, CONVITE = 10, SUSSURRO = 10, FABRICA = 10, GRUPO = 5 } -- ready check e fila vencem logo
+local INTERVALO = { VIDA = 600, SUSSURRO = 180 } -- acontecem toda hora: segundos entre um chamado e outro
+local PERGUNTA = { CONVITE = true, GRUPO = true } -- só somem quando respondidos, não por ele se mexer
 
 local function ligado() return DB() and DB().modo == "alttab" end
 local function parado() return ui.movendo() and 0 or GetTime() - mexeu end
@@ -117,12 +120,8 @@ local function tirar(chave)
   end
 end
 
-function at.chamar(chave, nome, jaParado)
+local function chamarJa(chave, nome)
   local a = AVISOS[chave]
-  if not ligado() or not DB()[a[2]] then return end
-  local raro = DB().calmaMin > 0 and RARO[chave] or nil
-  if not jaParado and parado() < math.max(DB().atSeg, raro and raro[1] or 0) then return end
-  if raro and GetTime() - (chamou[chave] or -1000) < raro[2] then return end
   chamou[chave] = GetTime()
   for i, x in ipairs(lista) do
     if x.chave == chave then
@@ -135,16 +134,46 @@ function at.chamar(chave, nome, jaParado)
   mostrar()
   piscar()
   if a[3] then ns.tocar(chave == "APANHA") end
+  baba.falou()
+end
+
+function at.chamar(chave, nome)
+  if not ligado() or not DB()[AVISOS[chave][2]] then return end
+  if INTERVALO[chave] and GetTime() - (chamou[chave] or -1000) < INTERVALO[chave] then return end
+  if (DEPOIS[chave] or 0) > 0 then
+    if chave == "SUSSURRO" and agenda[chave] then agenda[chave].nome = nome; return end
+    agenda[chave] = { em = GetTime(), nome = nome }
+  else
+    chamarJa(chave, nome)
+  end
+end
+
+-- Está no jogo: o que esperava ele voltar não precisa mais chamar
+local function presente()
+  mexeu = GetTime()
+  for chave in pairs(agenda) do if not PERGUNTA[chave] then agenda[chave] = nil end end
+end
+
+local function verAgenda()
+  for chave, x in pairs(agenda) do
+    local passou = GetTime() - x.em
+    if passou > 90 then agenda[chave] = nil -- a pergunta já venceu
+    -- pergunta com ele jogando: está vendo a janela, então espera ele parar
+    elseif passou >= DEPOIS[chave] and (not PERGUNTA[chave] or parado() >= 5) then
+      agenda[chave] = nil
+      chamarJa(chave, x.nome)
+    end
+  end
 end
 
 -- Em combate e sem agir (quem mede é o laço principal)
-function at.apanhando() at.chamar("APANHA", nil, true) end
+function at.apanhando() at.chamar("APANHA") end
 
--- Quem já agiu nesta luta está jogando: só vale chamar se ele sumir por bem mais tempo
-local SUMIU = 20
+-- Atacaram e ele não reagiu: 3 s. Se já agiu nesta luta está jogando, e só vale chamar se parar por mais tempo
+local PARADO, SUMIU = 3, 10
 local agiuEm, naLuta = -1000, false
 function at.comecouLuta() naLuta = ui.movendo() or GetTime() - agiuEm < 5 end -- a skill que puxou o bicho vem antes do combate
-function at.limite() return naLuta and SUMIU or DB().pullSeg end
+function at.limite() return naLuta and SUMIU or PARADO end
 
 -- Lançou, bateu ou andou: não está mais apanhando parado
 function at.agiu()
@@ -157,6 +186,7 @@ end
 
 -- Aceitou, recusou ou o pedido venceu: o recado não serve mais
 local function resolveu(chave)
+  agenda[chave] = nil
   for _, x in ipairs(lista) do
     if x.chave == chave then tirar(chave); return end
   end
@@ -185,7 +215,7 @@ end
 
 local function voltou()
   if UnitOnTaxi("player") or GetTime() - pousouEm < 1.5 then return end -- o voo e o pouso não contam
-  mexeu = GetTime()
+  presente()
   if #lista > 0 then tirar() end
 end
 
@@ -216,8 +246,8 @@ local function checar()
   local v = UnitOnTaxi("player") and true or false
   if voando and not v then
     pousouEm = agora
-    at.chamar("VOO", nil, true)
-  end
+    at.chamar("VOO")
+  elseif v then agenda.VOO = nil end
   voando = v
 
   -- fabricação: acabou quando passa um tempinho sem começar outra peça
@@ -232,15 +262,19 @@ local function checar()
     local p = menorBarra()
     if p then
       if p < 0.7 then cansado = true
-      elseif cansado and p >= 0.99 then cansado = false; at.chamar("VIDA") end
+      elseif cansado and p >= 0.99 then cansado = false
+        if parado() >= 20 then at.chamar("VIDA") end
+      end
     end
   end
 
   -- inatividade: o jogo marca ausente aos 5 min e desconecta perto dos 30
   if afkDesde and not avisouAfk and agora - afkDesde >= 22 * 60 then
     avisouAfk = true
-    at.chamar("CAINDO", nil, true)
+    at.chamar("CAINDO")
   end
+
+  verAgenda()
 
   -- fechou no clique, ou o tempo acabou: recado lido
   if cartao and baba.atual ~= cartao then
@@ -291,7 +325,7 @@ local TRATA = {
     if afk and not afkDesde then afkDesde, avisouAfk = GetTime(), false
     elseif not afk then afkDesde = nil end
   end,
-  PLAYER_CAMPING = function() if afkDesde then at.chamar("CAINDO", nil, true) end end, -- sair por vontade própria não conta
+  PLAYER_CAMPING = function() if afkDesde then at.chamar("CAINDO") end end, -- sair por vontade própria não conta
   READY_CHECK = function(quem) if not souEu(quem) then at.chamar("GRUPO") end end,
   LFG_PROPOSAL_SHOW = function() at.chamar("GRUPO") end,
   LFG_LIST_APPLICATION_STATUS_UPDATED = function(_, estado) if estado == "invited" then at.chamar("GRUPO") else resolveu("GRUPO") end end,
@@ -316,15 +350,16 @@ local TRATA = {
     at.chamar("SUSSURRO", quem)
   end,
   -- clicou no jogo ou respondeu alguém: está aqui. O recado fica, porque o clique pode ser só pra voltar à janela
-  GLOBAL_MOUSE_DOWN = function() mexeu = GetTime() end,
-  CHAT_MSG_WHISPER_INFORM = function() mexeu = GetTime() end,
-  CHAT_MSG_BN_WHISPER_INFORM = function() mexeu = GetTime() end,
+  GLOBAL_MOUSE_DOWN = presente,
+  CHAT_MSG_WHISPER_INFORM = presente,
+  CHAT_MSG_BN_WHISPER_INFORM = presente,
   CHAT_MSG_BN_WHISPER = function() at.chamar("SUSSURRO") end,
   -- fabricar lança uma magia por peça, e isso não é o jogador voltando
   UNIT_SPELLCAST_SENT = function() if not ui.ativ.prof and not oficio.inicio then voltou() end end,
   UNIT_SPELLCAST_START = function()
     if ui.ativ.prof or oficio.inicio then
       oficio.inicio, oficio.lancando = oficio.inicio or GetTime(), true
+      agenda.FABRICA = nil
     end
   end,
   UNIT_SPELLCAST_STOP = function() if oficio.inicio then oficio.lancando, oficio.fim = false, GetTime() end end,
@@ -343,7 +378,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
   if trata and (ligado() or e == "PLAYER_FLAGS_CHANGED") then trata(...) end
 end)
 C_Timer.NewTicker(0.5, checar)
-if FOCO_I18N_TEST then at.checarTeste, at.lista = checar, function() return lista end end
+if FOCO_I18N_TEST then at.checarTeste, at.lista, at.depois, at.intervalo = checar, function() return lista end, DEPOIS, INTERVALO end
 
 ---------------------------------------------------------------------------
 -- Troca de modo
@@ -352,7 +387,7 @@ function janelas.trocarModo(modo, avisar)
   local db = DB()
   baba.pararTutorial()
   db.modo = modo
-  mexeu, cansado, oficio = GetTime(), false, {}
+  mexeu, cansado, oficio, agenda = GetTime(), false, {}, {}
   lista = {}
   if cartao and baba.atual == cartao then baba.sair() end
   cartao = nil
@@ -386,14 +421,12 @@ do
   grupo(26, -292, L.AT_HOW)
   linha(26, -334, L.AT_FLASH); liga(26, -334, "atPiscar")
   linha(26, -378, L.AT_STAY);  liga(26, -378, "atFicar")
-  linha(26, -422, L.AT_IDLE);  num(26, -422, "atSeg", 1, 3, 60, false, "s")
-  linha(26, -466, L.SND_ON);   liga(26, -466, "sonsOn")
+  linha(26, -422, L.SND_ON);   liga(26, -422, "sonsOn")
   grupo(412, -292, L.GRP_FORGET)
   linha(412, -334, L.AT_QUESTS);  liga(412, -334, "atQuests")
   linha(412, -378, L.CFG_REPAIR); num(412, -378, "reparoPct", 5, 0, 100, false, "%")
   linha(412, -422, L.CFG_BAG);    num(412, -422, "bolsaMin", 1, 0, 40, false, "")
   linha(412, -466, L.SUG_ON);     liga(412, -466, "sugOn")
-  linha(412, -510, L.CALM);       num(412, -510, "calmaMin", 5, 5, 60, true, "min")
 end
 
 ---------------------------------------------------------------------------

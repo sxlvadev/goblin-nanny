@@ -20,8 +20,7 @@ local PADRAO = {
   questMin    = 30,      -- relembrar entregas longe a cada tantos minutos; 0 desliga
   -- modo Alt+Tab (AltTab.lua): o que ela chama e como
   atVoo = true, atFabrica = true, atVida = true, atGrupo = true, atConvite = true, atSussurro = true, atApanha = true, atCaindo = true,
-  atPiscar = true, atFicar = true, atQuests = true, atSeg = 15,
-  calmaMin    = 10,      -- no máximo um balão de lembrete a cada tantos minutos; 0 fala tudo na hora
+  atPiscar = true, atFicar = true, atQuests = true,
   sonsOn = true,
   sugOn = true,          -- sugestões do que fazer ao entrar
   questRaio   = 0.035,   -- distância (no mapa da zona) pra avisar de quest pronta
@@ -531,28 +530,29 @@ do
       linhas = { { chave = chave, t = chat or fala, fala = fala, pose = pose } } })
   end
 
-  -- Calma: um balão de lembrete a cada db.calmaMin minutos, e o mesmo assunto só volta depois de um bom tempo.
-  -- Os chamados do Alt+Tab e o alarme de pull não passam por aqui
-  local MESMO = { QUESTS = "QUEST", LONGE = "QUEST", LONGES = "QUEST" }
-  local REPETE = { REPARO = 45, TRAINER = 45, BOLSA = 15, CHEIA = 15, QUEST = 20, CIDADE = 20, MUNDO = 20, FILA = 20,
-    JANELA = 15, LEILAO = 15, PROF = 10, PAUSA = 0 }
-  local JA = { BOLSA = true, CHEIA = true, PAUSA = true } -- não esperam o intervalo entre balões
+  -- O Foco cobra: fala na hora e repete. O Alt+Tab só lembra: deixa um respiro entre um balão e outro.
+  -- Os chamados (voo, convite...) e o alarme de pull não passam por aqui
+  local RESPIRO = 60
+  local MESMO = { QUESTS = "QUEST", LONGE = "QUEST", LONGES = "QUEST", CHEIA = "BOLSA" }
+  local REPETE = { BOLSA = 900, QUEST = 300 } -- o mesmo assunto, só depois de tantos segundos
+  local JA = { BOLSA = true, CHEIA = true }   -- não espera o respiro
   local falouEm, ultimaVez, espera = -100000, {}, {}
 
   local function podeFalar(chave)
     local agora, k = GetTime(), MESMO[chave] or chave
-    if agora - (ultimaVez[k] or -100000) < (REPETE[k] or 0) * 60 then return false end
+    if agora - (ultimaVez[k] or -100000) < (REPETE[k] or 0) then return false end
     local passou = agora - falouEm
-    return JA[k] or passou < 6 or passou >= db.calmaMin * 60 -- logo em seguida entra no mesmo balão
+    return JA[chave] or passou < 6 or passou >= RESPIRO -- logo em seguida entra no mesmo balão
   end
   local function falarAgora(chave, ...)
     falouEm, ultimaVez[MESMO[chave] or chave] = GetTime(), GetTime()
     baba.falar(chave, ...)
   end
+  function baba.falou() falouEm = GetTime() - 6 end -- um chamado também conta pro respiro
 
   -- vale(): o assunto ainda faz sentido? Com ela o lembrete espera a vez; sem ela, fora de hora ele se perde
   function baba.avisar(chave, pose, grande, d, chat, vale)
-    if (db.calmaMin or 0) <= 0 then baba.falar(chave, pose, grande, d, chat); return end
+    if db.modo ~= "alttab" then baba.falar(chave, pose, grande, d, chat); return end
     if not baba.combate and podeFalar(chave) then
       espera[chave] = nil
       falarAgora(chave, pose, grande, d, chat)
@@ -1422,7 +1422,7 @@ do
     { 412, -216, L.GRP_FORGET, {
       { L.CFG_QUEST, num, "questMin", 5, 5, 240, true, "min" }, { L.CFG_REPAIR, num, "reparoPct", 5, 0, 100, false, "%" },
       { L.CFG_BAG, num, "bolsaMin", 1, 0, 40, false, "" }, { L.CFG_BREAK, num, "pausaMin", 15, 15, 600, true, "min" },
-      { L.SUG_ON, liga, "sugOn" }, { L.CALM, num, "calmaMin", 5, 5, 60, true, "min" } } },
+      { L.SUG_ON, liga, "sugOn" } } },
   }
   for _, g in ipairs(GRUPOS) do
     local x, y = g[1], g[2]
@@ -1957,7 +1957,7 @@ local entregas = {} -- onde cada quest é entregue (calculado uma vez)
 
 -- A babá lembra, não apressa. Quest: só depois de um tempo pronta. No modo Alt+Tab, em tudo, ela ainda
 -- espera um pouco no lugar e só fala se a pessoa continuar sem fazer
-local ESPERA = { quest = 300, perto = 60, zona = 10, cidade = 120 }
+local ESPERA = { quest = 300, perto = 20, zona = 10, cidade = 120 }
 local function madura(q)
   return q.completa and prontaDesde[q.id] and GetTime() - prontaDesde[q.id] >= ESPERA.quest
 end
@@ -2268,7 +2268,7 @@ local function avisoPerto()
       else
         pertoDesde[q.id] = pertoDesde[q.id] or agora
         local esperou = db.modo ~= "alttab" or agora - pertoDesde[q.id] >= ESPERA.perto
-        if esperou and (vezesPerto[q.id] or 0) < 2 and passou >= 300 then table.insert(lista, q) end
+        if esperou and (vezesPerto[q.id] or 0) < (db.modo == "alttab" and 1 or 2) and passou >= 300 then table.insert(lista, q) end
       end
     end
   end
@@ -2699,9 +2699,8 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     cdb.quests = cdb.quests or {}
     cdb.planos = cdb.planos or {}
     baba.devolver()
-    if db.calmaMin == nil and db.atSeg == 5 then db.atSeg = nil end -- 1.4.1: 5 s parado era pouco pra dizer que saiu
     for k, v in pairs(PADRAO) do if db[k] == nil then db[k] = v end end
-    db.sons = nil -- 1.3 tinha um som por função
+    db.sons, db.atSeg = nil, nil -- a 1.3 tinha um som por função; a 1.4, um tempo só pra todos os chamados
     if db.versao and not db.modo then db.modo = "foco" end -- quem já usava continua no modo de sempre
     if (db.versao or 0) < 3 then db.pullSeg = 3 end
     -- v5: a mensagem padrão virou frases sorteadas; só fica a que o jogador escreveu

@@ -1,10 +1,12 @@
 # Changelog
 
 ## v1.4.1 (2026-12-23)
-- New: she is a lot calmer. At most one reminder bubble every 10 minutes (you can change it in the settings), and the same subject takes 15 to 45 minutes to come back. What piles up comes together, and only if it still matters
-- Changed: Alt+Tab mode now takes 15 seconds without playing before calling you, and clicking in the game or answering a whisper counts as playing. Full health and mana calls you at most every 10 minutes, whispers every 3
+- Changed: the two modes now feel different. **Focus** insists: she speaks right away and repeats. **Alt+Tab** only reminds: one minute of rest between bubbles, each thing once per visit, and she drops it if you already did it or left the place
+- Changed: Alt+Tab calls now wait for you. 30 seconds standing still after a flight, 10 seconds without answering an invite, summon, trade or whisper, 10 seconds after crafting ends, and 5 seconds for a ready check or queue. If you react before that, she says nothing
+- Changed: something hitting you calls after 3 seconds if you did not react, or 10 seconds if you were already fighting
+- Changed: full health and mana calls you at most every 10 minutes, whispers every 3
 - Changed: she waits before reminding you to turn in a quest. Nothing for the first 5 minutes, so quests you just pick up and deliver no longer trigger a reminder
-- Changed: in Alt+Tab mode she only reminds you of what you left undone, instead of telling you right away. Repairs and trainer after 2 minutes in town, nearby turn-ins after 1 minute, and only if you still have not done it. Full bags are still announced right away
+- Changed: in Alt+Tab mode, repairs and trainer come up after 2 minutes in town, and nearby turn-ins after 20 seconds there. Full bags are still announced right away
 - Changed: the flag taken sound is now only for the pull alarm and for when something is hitting you. Other reminders use the raid warning sound
 
 ## v1.4.0 (2026-12-23)
