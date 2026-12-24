@@ -139,7 +139,7 @@ local function chamarJa(chave, nome)
   baba.falou()
 end
 
--- No voo ninguém fala nada: tudo espera a mensagem de que ele chegou (ou ele voltar a se mexer)
+-- No voo, o que não é pergunta com prazo espera a mensagem de que ele chegou (ou ele voltar a se mexer)
 function at.noVoo() return voando or agenda.VOO ~= nil end
 
 function at.chamar(chave, nome)
@@ -174,12 +174,9 @@ local function verAgenda()
       agenda[chave] = nil -- a pergunta já venceu
     -- pergunta com ele jogando: está vendo a janela, então espera ele parar
     elseif passou >= DEPOIS[chave] and (not PERGUNTA[chave] or parado() >= 5) then
-      if not preso then
+      if PERGUNTA[chave] or not preso then -- convite, summon e fila vencem antes de chegar: chamam até no voo
         agenda[chave] = nil
         chamarJa(chave, x.nome)
-      elseif PERGUNTA[chave] and not x.piscou then
-        x.piscou = true
-        piscar() -- convite e fila vencem antes de chegar: só o ícone do WoW, sem mensagem nem som
       end
     end
   end
