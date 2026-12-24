@@ -56,7 +56,7 @@ local chamou = {}        -- última vez de cada chamado
 local agenda = {}        -- chamados esperando: chave -> { em, nome }
 -- segundos sem reação até chamar. Se ele voltar ou responder antes, não chama
 local DEPOIS = { VOO = 30, CONVITE = 10, SUSSURRO = 10, FABRICA = 10, GRUPO = 5 } -- ready check e fila vencem logo
-local INTERVALO = { VIDA = 600, SUSSURRO = 180 } -- acontecem toda hora: segundos entre um chamado e outro
+local INTERVALO = { VIDA = 600 } -- acontece toda hora: segundos entre um chamado e outro
 local PERGUNTA = { CONVITE = true, GRUPO = true } -- só somem quando respondidos, não por ele se mexer
 
 local voando, cansado = false, false

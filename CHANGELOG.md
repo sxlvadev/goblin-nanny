@@ -7,7 +7,7 @@
 - Changed: in Alt+Tab mode whispers and reminders wait while you are on a flight path and come with the landing message. Only invites, summons and queues still call you, since they expire
 - Fix: zones you fly over no longer trigger quest reminders
 - Fix: the whisper reminder now leaves the screen as soon as you reply
-- Changed: full health and mana calls you at most every 10 minutes, whispers every 3
+- Changed: full health and mana calls you at most every 10 minutes
 - Changed: she waits before reminding you to turn in a quest. Nothing for the first 5 minutes, so quests you just pick up and deliver no longer trigger a reminder
 - Changed: in Alt+Tab mode, repairs and trainer come up after 2 minutes in town, and nearby turn-ins after 20 seconds there. Full bags are still announced right away
 - Changed: the flag taken sound is now only for the pull alarm and for when something is hitting you. Other reminders use the raid warning sound
