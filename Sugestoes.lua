@@ -288,6 +288,7 @@ end
 -- Modo Alt+Tab não abre a lista ao entrar: ela sugere num balão pequeno, e clicar nele abre a lista
 function sug.recado()
   if not GoblinNannyDB.sugOn or baba.combate then return end
+  if ns.at.noVoo() then C_Timer.After(10, sug.recado); return end -- entrou no jogo voando
   for _, c in ipairs(campos) do c:SetText("") end
   todas, de = levantar(), 0
   if #todas == 0 then return end

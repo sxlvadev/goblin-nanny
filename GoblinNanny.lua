@@ -553,7 +553,7 @@ do
   -- vale(): o assunto ainda faz sentido? Com ela o lembrete espera a vez; sem ela, fora de hora ele se perde
   function baba.avisar(chave, pose, grande, d, chat, vale)
     if db.modo ~= "alttab" then baba.falar(chave, pose, grande, d, chat); return end
-    if not baba.combate and podeFalar(chave) then
+    if not baba.combate and not ns.at.noVoo() and podeFalar(chave) then
       espera[chave] = nil
       falarAgora(chave, pose, grande, d, chat)
     elseif vale then
@@ -561,7 +561,7 @@ do
     end
   end
   function baba.soltar()
-    if baba.combate or not next(espera) then return end
+    if baba.combate or not next(espera) or ns.at.noVoo() then return end
     for chave, e in pairs(espera) do
       if not e[5]() then
         espera[chave] = nil
@@ -2208,7 +2208,9 @@ end
 
 -- Nenhuma foi entregue nesse meio tempo (e, se for o caso, ele continua do lado de quem recebe)
 local function aindaVale(lista, perto)
+  local zona = GetRealZoneText()
   return function()
+    if GetRealZoneText() ~= zona then return false end
     for _, q in ipairs(lista) do
       if not prontaDesde[q.id] or (perto and not pertoDesde[q.id]) then return false end
     end
@@ -2256,6 +2258,7 @@ end
 -- Entrega aqui do lado (a cada 2 s e ao mudar de subzona)
 local function avisoPerto()
   if emCombate then avisoLugarPendente = avisoLugarPendente or "perto"; return end
+  if UnitOnTaxi("player") then return end
   local m, x, y = posAtual()
   local pontos, agora, lista = nil, GetTime(), {}
   for _, q in ipairs((questsDoLog())) do
@@ -2276,8 +2279,16 @@ local function avisoPerto()
 end
 
 -- Chegou na zona: lembra das entregas daqui que ainda estão longe
-local function avisoZona()
+local avisoZona
+function avisoZona()
   if emCombate then avisoLugarPendente = "zona"; return end
+  if UnitOnTaxi("player") then -- as zonas do caminho não contam, só onde ele descer
+    if not baba.zonaEspera then
+      baba.zonaEspera = true
+      C_Timer.After(5, function() baba.zonaEspera = nil; avisoZona() end)
+    end
+    return
+  end
   local m, x, y = posAtual()
   local pontos, agora, lista = pontosNoMapa(m), GetTime(), {}
   for _, q in ipairs((questsDoLog())) do

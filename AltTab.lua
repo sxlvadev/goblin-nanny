@@ -59,6 +59,8 @@ local DEPOIS = { VOO = 30, CONVITE = 10, SUSSURRO = 10, FABRICA = 10, GRUPO = 5 
 local INTERVALO = { VIDA = 600, SUSSURRO = 180 } -- acontecem toda hora: segundos entre um chamado e outro
 local PERGUNTA = { CONVITE = true, GRUPO = true } -- só somem quando respondidos, não por ele se mexer
 
+local voando, cansado = false, false
+
 local function ligado() return DB() and DB().modo == "alttab" end
 local function parado() return ui.movendo() and 0 or GetTime() - mexeu end
 
@@ -137,9 +139,13 @@ local function chamarJa(chave, nome)
   baba.falou()
 end
 
+-- No voo ninguém fala nada: tudo espera a mensagem de que ele chegou (ou ele voltar a se mexer)
+function at.noVoo() return voando or agenda.VOO ~= nil end
+
 function at.chamar(chave, nome)
   if not ligado() or not DB()[AVISOS[chave][2]] then return end
   if INTERVALO[chave] and GetTime() - (chamou[chave] or -1000) < INTERVALO[chave] then return end
+  if chave == "VIDA" and at.noVoo() then return end
   if (DEPOIS[chave] or 0) > 0 then
     if chave == "SUSSURRO" and agenda[chave] then agenda[chave].nome = nome; return end
     agenda[chave] = { em = GetTime(), nome = nome }
@@ -155,13 +161,26 @@ local function presente()
 end
 
 local function verAgenda()
+  local agora, voo = GetTime(), agenda.VOO
+  if voo and agora - voo.em >= DEPOIS.VOO then
+    agenda.VOO = nil
+    chamarJa("VOO")
+  end
+  local preso = at.noVoo()
   for chave, x in pairs(agenda) do
-    local passou = GetTime() - x.em
-    if passou > 90 then agenda[chave] = nil -- a pergunta já venceu
+    local passou = agora - x.em
+    if chave == "VOO" then -- já visto
+    elseif PERGUNTA[chave] and passou > 90 then
+      agenda[chave] = nil -- a pergunta já venceu
     -- pergunta com ele jogando: está vendo a janela, então espera ele parar
     elseif passou >= DEPOIS[chave] and (not PERGUNTA[chave] or parado() >= 5) then
-      agenda[chave] = nil
-      chamarJa(chave, x.nome)
+      if not preso then
+        agenda[chave] = nil
+        chamarJa(chave, x.nome)
+      elseif PERGUNTA[chave] and not x.piscou then
+        x.piscou = true
+        piscar() -- convite e fila vencem antes de chegar: só o ícone do WoW, sem mensagem nem som
+      end
     end
   end
 end
@@ -233,7 +252,6 @@ local function menorBarra()
   return ok and r or nil
 end
 
-local voando, cansado = false, false
 local oficio = {}            -- inicio e fim da fabricação em andamento
 local afkDesde, avisouAfk
 local filaPronta = false
@@ -247,7 +265,10 @@ local function checar()
   if voando and not v then
     pousouEm = agora
     at.chamar("VOO")
-  elseif v then agenda.VOO = nil end
+  elseif v and not voando then -- decolou: ele estava aqui agora mesmo
+    presente()
+    if #lista > 0 then tirar() end
+  end
   voando = v
 
   -- fabricação: acabou quando passa um tempinho sem começar outra peça
