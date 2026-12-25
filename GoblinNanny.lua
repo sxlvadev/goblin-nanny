@@ -19,11 +19,11 @@ local PADRAO = {
   filaMin     = 10,      -- esperando grupo ou fila; 0 desliga
   questMin    = 30,      -- relembrar entregas longe a cada tantos minutos; 0 desliga
   -- modo Alt+Tab (AltTab.lua): o que ela chama e como
-  atVoo = true, atFabrica = true, atVida = true, atGrupo = true, atConvite = true, atSussurro = true, atApanha = true, atCaindo = true,
+  atVoo = true, atFabrica = true, atGrupo = true, atConvite = true, atSussurro = true, atApanha = true, atCaindo = true,
   atPiscar = true, atFicar = true, atQuests = true,
   sonsOn = true,
   sugOn = true,          -- sugestões do que fazer ao entrar
-  questRaio   = 0.035,   -- distância (no mapa da zona) pra avisar de quest pronta
+  questRaio   = 0.035,   -- distância (no mapa da zona) em que já dá pra ver quem recebe a quest
 }
 
 -- Mensagem padrão antiga (v3, só em português); usada apenas pra migrar, nunca exibida
@@ -530,49 +530,59 @@ do
       linhas = { { chave = chave, t = chat or fala, fala = fala, pose = pose } } })
   end
 
-  -- Nos dois modos, um respiro entre um balão de lembrete e outro. O Foco cobra: repete, e bronca não espera.
-  -- O Alt+Tab só lembra: o mesmo assunto demora a voltar.
-  -- Os chamados (voo, convite...) e o alarme de pull não passam por aqui
-  local RESPIRO = 60
-  local MESMO = { QUESTS = "QUEST", LONGE = "QUEST", LONGES = "QUEST", CHEIA = "BOLSA" }
-  local REPETE = { BOLSA = 900, QUEST = 300 } -- o mesmo assunto, só depois de tantos segundos
-  local JA = { BOLSA = true, CHEIA = true }   -- não espera o respiro
-  local falouEm, ultimaVez, espera = -100000, {}, {}
+  -- Lembretes, nos dois modos: ela junta por uns segundos tudo que apareceu, abre um balão só, que não muda
+  -- depois de aberto, e descansa um minuto. O que surgir nesse meio tempo espera, e só sai se ainda valer.
+  -- Bronca do Foco (sem vale), chamados do Alt+Tab e alarme de pull não passam por aqui
+  local TEMPO = { junta = 4, respiro = 60, bolsa = 900 } -- bolsa enchendo e esvaziando sem parar: um aviso a cada 15 min
+  if FOCO_I18N_TEST then baba.tempo = TEMPO end
+  local JA = { BOLSA = true, CHEIA = true } -- não espera o minuto
+  local ORDEM = { "LONGE", "LONGES", "REPARO", "TRAINER", "BOLSA", "CHEIA" }
+  local falouEm, bolsaEm, espera = -100000, -100000, {}
 
-  local function podeFalar(chave)
-    local agora, k = GetTime(), MESMO[chave] or chave
-    if db.modo == "alttab" and agora - (ultimaVez[k] or -100000) < (REPETE[k] or 0) then return false end
-    local passou = agora - falouEm
-    return JA[chave] or passou < 6 or passou >= RESPIRO -- logo em seguida entra no mesmo balão
-  end
-  local function falarAgora(chave, ...)
-    falouEm, ultimaVez[MESMO[chave] or chave] = GetTime(), GetTime()
-    baba.falar(chave, ...)
-  end
-  function baba.falou() falouEm = GetTime() - 6 end -- um chamado também conta pro respiro
+  function baba.falou() falouEm = GetTime() end
 
-  -- vale(): o assunto ainda faz sentido? Com ela o lembrete espera a vez; sem ela, fora de hora ele se perde
+  -- vale(): o assunto ainda faz sentido?
   function baba.avisar(chave, pose, grande, d, chat, vale)
-    local bronca = db.modo ~= "alttab" and not vale
-    if not baba.combate and not ns.at.noVoo() and (bronca or podeFalar(chave)) then
-      espera[chave] = nil
-      falarAgora(chave, pose, grande, d, chat)
-    elseif vale then
-      espera[chave] = { pose, grande, d, chat, vale }
+    if not vale then
+      if db.modo ~= "alttab" and not baba.combate then
+        baba.falou()
+        baba.falar(chave, pose, grande, d, chat)
+      end
+      return
     end
+    if JA[chave] then
+      if GetTime() - bolsaEm < TEMPO.bolsa then return end
+      espera.BOLSA, espera.CHEIA = nil, nil
+    elseif chave == "LONGE" or chave == "LONGES" then
+      espera.LONGE, espera.LONGES = nil, nil
+    end
+    espera[chave] = { pose, grande, d, chat, vale, GetTime() }
   end
+
   function baba.soltar()
     if baba.combate or not next(espera) or ns.at.noVoo() then return end
-    for chave, e in pairs(espera) do
-      if not e[5]() then
+    if baba.atual and not baba.atual.fixo then return end -- deixa ler o que está na tela
+    local agora, prontos, chegou = GetTime(), {}, nil
+    local descansou = agora - falouEm > TEMPO.respiro - 0.01
+    for _, chave in ipairs(ORDEM) do
+      local e = espera[chave]
+      if e and not e[5]() then
         espera[chave] = nil
-      elseif podeFalar(chave) then
-        espera[chave] = nil
-        falarAgora(chave, e[1], e[2], e[3], e[4])
+      elseif e and (descansou or JA[chave]) then
+        table.insert(prontos, chave)
+        chegou = math.min(chegou or e[6], e[6])
       end
     end
+    if not chegou or agora - chegou < TEMPO.junta then return end
+    for _, chave in ipairs(prontos) do
+      local e = espera[chave]
+      espera[chave] = nil
+      if JA[chave] then bolsaEm = agora end
+      baba.falar(chave, e[1], e[2], e[3], e[4])
+    end
+    baba.falou()
   end
-  function baba.acalmar() falouEm, ultimaVez, espera = -100000, {}, {} end
+  function baba.acalmar() falouEm, bolsaEm, espera = -100000, -100000, {} end
 
   -- Alarme de pull: passa na frente de tudo e só sai quando o jogador agir
   function baba.pull()
@@ -1904,7 +1914,8 @@ local function textoBolsa(l)
 end
 
 local function avisarBolsa(l)
-  baba.avisar(l > 1 and "BOLSA" or "CHEIA", "bolsa", false, { n = l }, textoBolsa(l))
+  baba.avisar(l > 1 and "BOLSA" or "CHEIA", "bolsa", false, { n = l }, textoBolsa(l),
+    function() return espacosLivres() <= db.bolsaMin end)
 end
 
 ---------------------------------------------------------------------------
@@ -1913,6 +1924,7 @@ end
 local function questsDoLog()
   local lista = {}
   local recolhido = false
+  local grupoDoLog -- o cabeçalho acima dela no log: a zona, a masmorra ou a classe
   local n = 0
   if GetNumQuestLogEntries then
     n = GetNumQuestLogEntries()
@@ -1922,16 +1934,18 @@ local function questsDoLog()
   for i = 1, n do
     if GetQuestLogTitle then
       local titulo, nivel, grupo, cabecalho, fechado, completa, _, id = GetQuestLogTitle(i)
+      if cabecalho then grupoDoLog = titulo end
       if cabecalho and fechado then recolhido = true end
       if titulo and not cabecalho then
-        table.insert(lista, { i = i, id = id or titulo, titulo = titulo, completa = (completa == 1 or completa == true), nivel = nivel, grupo = grupo })
+        table.insert(lista, { i = i, id = id or titulo, titulo = titulo, completa = (completa == 1 or completa == true), nivel = nivel, grupo = grupo, onde = grupoDoLog })
       end
     elseif C_QuestLog and C_QuestLog.GetInfo then
       local info = C_QuestLog.GetInfo(i)
+      if info and info.isHeader then grupoDoLog = info.title end
       if info and info.isHeader and info.isCollapsed then recolhido = true end
       if info and not info.isHeader and not info.isHidden then
         table.insert(lista, { i = i, id = info.questID, titulo = info.title, completa = C_QuestLog.IsComplete(info.questID),
-          nivel = info.difficultyLevel or info.level, grupo = info.suggestedGroup })
+          nivel = info.difficultyLevel or info.level, grupo = info.suggestedGroup, onde = grupoDoLog })
       end
     end
   end
@@ -1949,16 +1963,14 @@ local function posAtual()
 end
 
 local aceitouEm, logPronto = 0, false
-local avisadoQ = {}      -- último aviso de "é aqui"
 local avisadoLonge = {}  -- último aviso de "é lá em tal lugar"
-local vezesPerto, vezesLonge = {}, {} -- quantas vezes já falou, pra não ser chata
+local vezesLonge = {} -- quantas vezes já falou, pra não ser chata
 local prontaDesde = {} -- quando a quest ficou pronta (as de só pegar e entregar já nascem prontas)
-local pertoDesde = {}  -- desde quando está do lado de quem recebe
 local entregas = {} -- onde cada quest é entregue (calculado uma vez)
 
 -- A babá lembra, não apressa. Quest: só depois de um tempo pronta. No modo Alt+Tab, em tudo, ela ainda
 -- espera um pouco no lugar e só fala se a pessoa continuar sem fazer
-local ESPERA = { quest = 300, perto = 20, zona = 10, cidade = 120 }
+local ESPERA = { quest = 300, zona = 6, cidade = 120 }
 local function madura(q)
   return q.completa and prontaDesde[q.id] and GetTime() - prontaDesde[q.id] >= ESPERA.quest
 end
@@ -1983,7 +1995,7 @@ local function sincronizarQuests()
   -- Com algum cabeçalho recolhido o log não mostra todas as quests: não apaga nada
   if logPronto and not recolhido and #lista > 0 then
     for id in pairs(cdb.quests) do
-      if not noLog[id] then cdb.quests[id], prontaDesde[id], pertoDesde[id], entregas[id] = nil, nil, nil, nil end
+      if not noLog[id] then cdb.quests[id], prontaDesde[id], entregas[id] = nil, nil, nil end
     end
   end
 end
@@ -2207,29 +2219,15 @@ local function nomesDe(lista)
   return listar(nomes)
 end
 
--- Nenhuma foi entregue nesse meio tempo (e, se for o caso, ele continua do lado de quem recebe)
-local function aindaVale(lista, perto)
+-- Nenhuma foi entregue nesse meio tempo e ele continua na zona
+local function aindaVale(lista)
   local zona = GetRealZoneText()
   return function()
     if GetRealZoneText() ~= zona then return false end
     for _, q in ipairs(lista) do
-      if not prontaDesde[q.id] or (perto and not pertoDesde[q.id]) then return false end
+      if not prontaDesde[q.id] then return false end
     end
     return true
-  end
-end
-
-local function falarPerto(lista)
-  if #lista == 0 or (db.modo == "alttab" and not db.atQuests) then return end
-  for _, q in ipairs(lista) do
-    avisadoQ[q.id] = GetTime()
-    vezesPerto[q.id] = (vezesPerto[q.id] or 0) + 1
-  end
-  local chat = string.format(L.QUEST_NEAR, nomesDe(lista))
-  if #lista == 1 then
-    baba.avisar("QUEST", "quest", false, { q = ns.destacar(lista[1].titulo) }, chat, aindaVale(lista, true))
-  else
-    baba.avisar("QUESTS", "quest", false, { n = #lista }, chat, aindaVale(lista, true))
   end
 end
 
@@ -2256,33 +2254,10 @@ local function falarLonge(lista)
     l and string.format(L.QUEST_ZONE_MANY, #lista, l, nomesDe(lista)) or nomesDe(lista), aindaVale(lista))
 end
 
--- Entrega aqui do lado (a cada 2 s e ao mudar de subzona)
-local function avisoPerto()
-  if emCombate then avisoLugarPendente = avisoLugarPendente or "perto"; return end
-  if UnitOnTaxi("player") then return end
-  local m, x, y = posAtual()
-  local pontos, agora, lista = nil, GetTime(), {}
-  for _, q in ipairs((questsDoLog())) do
-    if madura(q) then
-      pontos = pontos or pontosNoMapa(m)
-      local passou = agora - (avisadoQ[q.id] or -1000)
-      if distancia(q, m, x, y, pontos) ~= "perto" then
-        pertoDesde[q.id] = nil
-        if passou > 600 then vezesPerto[q.id] = 0 end -- foi embora: numa próxima visita pode falar de novo
-      else
-        pertoDesde[q.id] = pertoDesde[q.id] or agora
-        local esperou = db.modo ~= "alttab" or agora - pertoDesde[q.id] >= ESPERA.perto
-        if esperou and (vezesPerto[q.id] or 0) < (db.modo == "alttab" and 1 or 2) and passou >= 300 then table.insert(lista, q) end
-      end
-    end
-  end
-  falarPerto(lista)
-end
-
--- Chegou na zona: lembra das entregas daqui que ainda estão longe
+-- Chegou na zona: lembra das entregas daqui. Do lado do NPC ela não fala: o Questie já marca no mapa
 local avisoZona
 function avisoZona()
-  if emCombate then avisoLugarPendente = "zona"; return end
+  if emCombate then avisoLugarPendente = true; return end
   if UnitOnTaxi("player") then -- as zonas do caminho não contam, só onde ele descer
     if not baba.zonaEspera then
       baba.zonaEspera = true
@@ -2294,7 +2269,7 @@ function avisoZona()
   local pontos, agora, lista = pontosNoMapa(m), GetTime(), {}
   for _, q in ipairs((questsDoLog())) do
     if madura(q) and (avisadoLonge[q.id] or -1000) < agora - 900
-        and distancia(q, m, x, y, pontos) == "zona" then
+        and distancia(q, m, x, y, pontos) ~= "fora" then
       table.insert(lista, q)
     end
   end
@@ -2307,13 +2282,12 @@ local function relembrarLonge()
   local agora, vencida, lista, m, x, y, pontos = GetTime(), false, {}, nil, nil, nil, nil
   for _, q in ipairs((questsDoLog())) do
     if q.completa and (vezesLonge[q.id] or 0) < 3 then
-      if not avisadoLonge[q.id] then
-        avisadoLonge[q.id] = agora -- já estava pronta ao entrar: começa a contar daqui
-      else
+      local desde = avisadoLonge[q.id] or prontaDesde[q.id]
+      if desde then
         if not pontos then m, x, y = posAtual(); pontos = pontosNoMapa(m) end
         if distancia(q, m, x, y, pontos) ~= "perto" then
           table.insert(lista, q)
-          if agora - avisadoLonge[q.id] >= db.questMin * 60 then vencida = true end
+          if agora - desde >= db.questMin * 60 then vencida = true end
         end
       end
     end
@@ -2623,7 +2597,7 @@ local function checar()
   tQuest = tQuest + 0.25
   if tQuest >= 2 then
     tQuest = 0
-    if not emCombate then avisoPerto(); if not alttab then relembrarLonge() end end
+    if not alttab then relembrarLonge() end
   end
 
   -- Pausa
@@ -2655,7 +2629,7 @@ for _, nome in ipairs({
   "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
   "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "TRAINER_SHOW", "PLAYER_LEVEL_UP",
   "BAG_UPDATE", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE", "ZONE_CHANGED_NEW_AREA",
-  "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "QUEST_TURNED_IN", "QUEST_REMOVED",
+  "QUEST_TURNED_IN", "QUEST_REMOVED",
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRAINER_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
   "MAIL_SHOW", "MAIL_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "PLAYER_MONEY",
   "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
@@ -2762,8 +2736,8 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     agendarSync()
   elseif e == "QUEST_TURNED_IN" or e == "QUEST_REMOVED" then
     if arg1 then -- zera tudo dela: a mesma quest pode ser pega de novo (repetíveis)
-      cdb.quests[arg1], entregas[arg1], prontaDesde[arg1], pertoDesde[arg1] = nil, nil, nil, nil
-      avisadoQ[arg1], avisadoLonge[arg1], vezesPerto[arg1], vezesLonge[arg1] = nil, nil, nil, nil
+      cdb.quests[arg1], entregas[arg1], prontaDesde[arg1] = nil, nil, nil
+      avisadoLonge[arg1], vezesLonge[arg1] = nil, nil
     end
   elseif e == "PLAYER_ENTER_COMBAT" then
     atacando = true; acao()
@@ -2774,10 +2748,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
   elseif e == "STOP_AUTOREPEAT_SPELL" then
     autoRepetindo = false; acao()
   elseif e == "ZONE_CHANGED_NEW_AREA" then
-    C_Timer.After(db.modo == "alttab" and ESPERA.zona or 2, function() avisoZona(); avisoPerto() end)
-  elseif e == "ZONE_CHANGED" or e == "ZONE_CHANGED_INDOORS" then
-    avisoPerto()
-
+    C_Timer.After(db.modo == "alttab" and ESPERA.zona or 2, avisoZona)
   elseif e == "BAG_UPDATE" then
     agendarBolsa()
 
@@ -2807,9 +2778,8 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     pararAlerta()
     agendarBolsa()
     if avisoLugarPendente then
-      local zona = avisoLugarPendente == "zona" -- mudar só de subzona na luta não é chegar na zona
       avisoLugarPendente = false
-      C_Timer.After(1, function() if zona then avisoZona() end; avisoPerto() end)
+      C_Timer.After(1, avisoZona)
     end
 
   elseif e == "PLAYER_STARTED_MOVING" then

@@ -1,5 +1,5 @@
 -- Goblin Nanny: sugestões do que fazer ao entrar. São regras sobre os dados do personagem, em ordem:
--- quests prontas, quests começadas do nível, planos, profissão atrasada e XP descansado.
+-- quests prontas, zona com mais quests, quests começadas do nível, planos, profissão atrasada e XP descansado.
 local ADDON, ns = ...
 local L, ui = ns.L, ns.ui
 local editor, campos, baba = ui.editor, ui.campos, ui.baba
@@ -62,12 +62,35 @@ local function progresso(q)
   return feito, total, fracao / #objs
 end
 
-local function comecadas(quests)
-  local nivel, r = UnitLevel("player"), {}
-  local cinza = nivel - math.floor(nivel / 10) - 5 -- daí pra baixo não dá mais XP
+-- Quest do nível dele que dá pra fazer sozinho: nem cinza (não dá mais XP), nem alta demais, nem de grupo
+local function doNivel(q)
+  local nivel = UnitLevel("player")
+  local n = q.nivel or nivel
+  return not q.completa and n > nivel - math.floor(nivel / 10) - 5 and n <= nivel + 2 and (tonumber(q.grupo) or 0) <= 1
+end
+
+-- Zonas com pelo menos duas quests por fazer; a zona vem do próprio log
+local function zonas(quests)
+  local quantas, r = {}, {}
+  local classe = UnitClass("player")
   for _, q in ipairs(quests) do
-    local n = q.nivel or nivel
-    if not q.completa and n > cinza and n <= nivel + 2 and (tonumber(q.grupo) or 0) <= 1 then
+    if q.onde and q.onde ~= classe and doNivel(q) then quantas[q.onde] = (quantas[q.onde] or 0) + 1 end
+  end
+  local aqui = GetRealZoneText()
+  for z, n in pairs(quantas) do
+    if n >= 2 then table.insert(r, { id = "z:" .. z, t = string.format(L.SUG_ZONE, z), d = tostring(n), p = n + (z == aqui and 0.5 or 0) }) end
+  end
+  table.sort(r, function(a, b)
+    if a.p ~= b.p then return a.p > b.p end
+    return a.id < b.id
+  end)
+  return r
+end
+
+local function comecadas(quests)
+  local r = {}
+  for _, q in ipairs(quests) do
+    if doNivel(q) then
       local feito, total, p = progresso(q)
       if p and p > 0 then
         table.insert(r, { id = "q:" .. q.id, t = string.format(L.SUG_FIN, q.titulo), m = string.format(L.SUG_FIN, ns.destacar(q.titulo)), d = feito .. "/" .. total, p = p })
@@ -156,7 +179,7 @@ local function montar()
   local okQ, quests = pcall(ui.quests)
   if not okQ then quests = {} end
   local tipos, rodadas = {}, 0
-  for _, fn in ipairs({ prontas, comecadas, planos, profissoes, descansado }) do
+  for _, fn in ipairs({ prontas, zonas, comecadas, planos, profissoes, descansado }) do
     local ok, l = pcall(fn, quests) -- um dado que o cliente não libere não derruba as outras
     local novas, velhas = {}, {}
     for _, s in ipairs(ok and l or {}) do table.insert(antes[s.id] and velhas or novas, s) end

@@ -40,7 +40,6 @@ ns.at = at
 local AVISOS = {
   VOO      = { "voo",       "atVoo",      true },
   FABRICA  = { "fabricou",  "atFabrica",  true },
-  VIDA     = { "pausa",     "atVida",     true },
   GRUPO    = { "grupo",     "atGrupo",    false, true },
   CONVITE  = { "convite",   "atConvite",  false },
   SUSSURRO = { "sussurro",  "atSussurro", false },
@@ -52,14 +51,12 @@ local lista = {}         -- o que aconteceu desde que o jogador parou
 local cartao             -- o recado que está na tela
 local mexeu = GetTime()  -- última vez que o jogador se mexeu de verdade
 local pousouEm = -1000
-local chamou = {}        -- última vez de cada chamado
 local agenda = {}        -- chamados esperando: chave -> { em, nome }
 -- segundos sem reação até chamar. Se ele voltar ou responder antes, não chama
 local DEPOIS = { VOO = 30, CONVITE = 10, SUSSURRO = 10, FABRICA = 10, GRUPO = 5 } -- ready check e fila vencem logo
-local INTERVALO = { VIDA = 600 } -- acontece toda hora: segundos entre um chamado e outro
 local PERGUNTA = { CONVITE = true, GRUPO = true } -- só somem quando respondidos, não por ele se mexer
 
-local voando, cansado = false, false
+local voando = false
 
 local function ligado() return DB() and DB().modo == "alttab" end
 local function parado() return ui.movendo() and 0 or GetTime() - mexeu end
@@ -124,7 +121,6 @@ end
 
 local function chamarJa(chave, nome)
   local a = AVISOS[chave]
-  chamou[chave] = GetTime()
   for i, x in ipairs(lista) do
     if x.chave == chave then
       if chave ~= "SUSSURRO" then return end -- já avisou e ele ainda não voltou
@@ -144,8 +140,6 @@ function at.noVoo() return ligado() and (voando or agenda.VOO ~= nil) end
 
 function at.chamar(chave, nome)
   if not ligado() or not DB()[AVISOS[chave][2]] then return end
-  if INTERVALO[chave] and GetTime() - (chamou[chave] or -1000) < INTERVALO[chave] then return end
-  if chave == "VIDA" and at.noVoo() then return end
   if (DEPOIS[chave] or 0) > 0 then
     if chave == "SUSSURRO" and agenda[chave] then agenda[chave].nome = nome; return end
     agenda[chave] = { em = GetTime(), nome = nome }
@@ -235,19 +229,6 @@ local function voltou()
   if #lista > 0 then tirar() end
 end
 
--- Vida e mana: porcentagem mais baixa das duas, ou nil se o cliente esconder o valor
-local function menorBarra()
-  local ok, r = pcall(function()
-    local v, vm = UnitHealth("player"), UnitHealthMax("player")
-    local m, mm = UnitPower("player", 0), UnitPowerMax("player", 0)
-    if issecretvalue and (issecretvalue(v) or issecretvalue(vm) or issecretvalue(m) or issecretvalue(mm)) then return nil end
-    if not vm or vm == 0 then return nil end
-    local p = v / vm
-    if mm and mm > 0 then p = math.min(p, m / mm) end
-    return p
-  end)
-  return ok and r or nil
-end
 
 local oficio = {}            -- inicio e fim da fabricação em andamento
 local afkDesde, avisouAfk
@@ -273,17 +254,6 @@ local function checar()
     local durou = oficio.fim - oficio.inicio
     oficio = {}
     if durou >= 8 then at.chamar("FABRICA") end
-  end
-
-  -- descanso: só vale se estava baixo antes
-  if not ui.emCombate() and not UnitIsDeadOrGhost("player") then
-    local p = menorBarra()
-    if p then
-      if p < 0.7 then cansado = true
-      elseif cansado and p >= 0.99 then cansado = false
-        if parado() >= 20 then at.chamar("VIDA") end
-      end
-    end
   end
 
   -- inatividade: o jogo marca ausente aos 5 min e desconecta perto dos 30
@@ -409,7 +379,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
   if trata and (ligado() or e == "PLAYER_FLAGS_CHANGED") then trata(...) end
 end)
 C_Timer.NewTicker(0.5, checar)
-if FOCO_I18N_TEST then at.checarTeste, at.lista, at.depois, at.intervalo = checar, function() return lista end, DEPOIS, INTERVALO end
+if FOCO_I18N_TEST then at.checarTeste, at.lista, at.depois = checar, function() return lista end, DEPOIS end
 
 ---------------------------------------------------------------------------
 -- Troca de modo
@@ -418,7 +388,7 @@ function janelas.trocarModo(modo, avisar)
   local db = DB()
   baba.pararTutorial()
   db.modo = modo
-  mexeu, cansado, oficio, agenda = GetTime(), false, {}, {}
+  mexeu, oficio, agenda = GetTime(), {}, {}
   lista = {}
   if cartao and baba.atual == cartao then baba.sair() end
   cartao = nil
@@ -443,7 +413,7 @@ do
   grupo(26, -58, L.AT_WHEN, 736)
   for i, c in ipairs({
     { "C_VOO", "atVoo" }, { "C_GRUPO", "atGrupo" }, { "C_FABRICA", "atFabrica" }, { "C_CONVITE", "atConvite" },
-    { "C_VIDA", "atVida" }, { "C_SUSSURRO", "atSussurro" }, { "C_APANHA", "atApanha" }, { "C_CAINDO", "atCaindo" },
+    { "C_SUSSURRO", "atSussurro" }, { "C_APANHA", "atApanha" }, { "C_CAINDO", "atCaindo" },
   }) do
     local x, y = i % 2 == 1 and 26 or 412, -100 - math.floor((i - 1) / 2) * 44
     linha(x, y, L[c[1]])

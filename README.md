@@ -10,7 +10,7 @@
 - **Suggestions on login:** she looks at your quests, plans, professions and rested XP, and offers up to 3 things to do. One click adds it to the list.
 - **Pull alarm:** 3 seconds idle in combat → red pulsing screen, angry nanny and a loud sound.
 - **Town reminders:** repair, class trainer on even levels, bags almost full.
-- **Quest turn-in alerts**: right here or far away, with the place. She reads the place from the quest text, and names the exact NPC if you also have [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) installed (optional).
+- **Forgotten quest turn-ins**: a reminder when you arrive in the zone, with the place. She reads the place from the quest text, and names the exact NPC if you also have [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) installed (optional).
 - **"Still there?"** reminder when standing still in the open world, and an hourly **break** reminder.
 - **Plans:** long-term goals saved per character; send one to today's list with a click.
 - **Activity reminders:** idle at a vendor, trainer, bank, mailbox, auction house or profession window, or waiting too long for a group.
