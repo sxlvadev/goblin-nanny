@@ -2369,6 +2369,16 @@ local function lembreteBolsaCidade()
     bolsaAvisada = true
   end
 end
+-- Trainer de classe fica nas capitais: Ventobravo, Altaforja, Darnassus, Orgrimmar, Penhasco do Trovão, Cidade Baixa.
+-- Compara pelo nome que o próprio cliente dá, então vale em qualquer idioma
+local CAPITAIS = { 1519, 1537, 1657, 1637, 1638, 1497 }
+local function naCapital()
+  if not (C_Map and C_Map.GetAreaInfo) then return false end
+  local zona = GetRealZoneText()
+  for _, id in ipairs(CAPITAIS) do if zona and C_Map.GetAreaInfo(id) == zona then return true end end
+  return false
+end
+
 local function lembretesCidade(nivel)
   local pior = piorDurabilidade()
   if pior and pior < db.reparoPct then
@@ -2377,9 +2387,9 @@ local function lembretesCidade(nivel)
   end
   nivel = nivel or UnitLevel("player")
   local par = nivel - nivel % 2
-  if par >= 2 and (cdb.treinou or 0) < par then
+  if par >= 2 and (cdb.treinou or 0) < par and naCapital() then
     baba.avisar("TRAINER", "cidade", false, { n = par }, string.format(L.CITY_TRAINER, par),
-      function() return IsResting() and (cdb.treinou or 0) < par end)
+      function() return naCapital() and (cdb.treinou or 0) < par end)
   end
 end
 
@@ -2549,8 +2559,8 @@ local function checar()
   if cidade then
     if not naCidade then
       naCidade = true
-      if agora - ultimoLembreteCidade > 300 then
-        ultimoLembreteCidade = agora
+      if agora - ultimoLembreteCidade > 300 or ativ.lembrouEm ~= GetRealZoneText() then
+        ultimoLembreteCidade, ativ.lembrouEm = agora, GetRealZoneText()
         C_Timer.After(1.5, function() if naCidade then lembreteBolsaCidade() end end)
         C_Timer.After(alttab and ESPERA.cidade or 1.5, function() if naCidade then lembretesCidade() end end)
       end
