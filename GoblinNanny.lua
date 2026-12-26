@@ -2369,14 +2369,33 @@ local function lembreteBolsaCidade()
     bolsaAvisada = true
   end
 end
--- Trainer de classe fica nas capitais: Ventobravo, Altaforja, Darnassus, Orgrimmar, Penhasco do Trovão, Cidade Baixa.
--- Compara pelo nome que o próprio cliente dá, então vale em qualquer idioma
-local CAPITAIS = { 1519, 1537, 1657, 1637, 1638, 1497 }
-local function naCapital()
-  if not (C_Map and C_Map.GetAreaInfo) then return false end
-  local zona = GetRealZoneText()
-  for _, id in ipairs(CAPITAIS) do if zona and C_Map.GetAreaInfo(id) == zona then return true end end
-  return false
+-- Onde ela sabe que tem trainer da classe: nas capitais (Ventobravo, Altaforja, Darnassus, Orgrimmar, Penhasco do
+-- Trovão, Cidade Baixa) e perto de onde este personagem já abriu um. Sem lista de NPC para manter
+local temTrainer, guardarTrainer
+do
+  local CAPITAIS = { 1519, 1537, 1657, 1637, 1638, 1497 }
+  local PERTO = 0.04 -- fração do mapa: cobre o vilarejo, da estalagem ao trainer
+
+  function temTrainer()
+    local zona = GetRealZoneText()
+    if zona and C_Map and C_Map.GetAreaInfo then -- nome dado pelo cliente: vale em qualquer idioma
+      for _, id in ipairs(CAPITAIS) do if C_Map.GetAreaInfo(id) == zona then return true end end
+    end
+    local m, x, y = posAtual()
+    if not x then return false end
+    for _, t in ipairs(cdb.trainers or {}) do
+      if t.mapa == m and math.sqrt((x - t.x) ^ 2 + (y - t.y) ^ 2) < PERTO then return true end
+    end
+    return false
+  end
+
+  function guardarTrainer()
+    if temTrainer() then return end
+    local m, x, y = posAtual()
+    if not x then return end
+    cdb.trainers = cdb.trainers or {}
+    table.insert(cdb.trainers, { mapa = m, x = x, y = y })
+  end
 end
 
 local function lembretesCidade(nivel)
@@ -2387,9 +2406,9 @@ local function lembretesCidade(nivel)
   end
   nivel = nivel or UnitLevel("player")
   local par = nivel - nivel % 2
-  if par >= 2 and (cdb.treinou or 0) < par and naCapital() then
+  if par >= 2 and (cdb.treinou or 0) < par and temTrainer() then
     baba.avisar("TRAINER", "cidade", false, { n = par }, string.format(L.CITY_TRAINER, par),
-      function() return naCapital() and (cdb.treinou or 0) < par end)
+      function() return temTrainer() and (cdb.treinou or 0) < par end)
   end
 end
 
@@ -2766,6 +2785,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     if verdadeiro(IsTradeskillTrainer) then return end -- trainer de profissão não conta
     local n = UnitLevel("player")
     cdb.treinou = n - n % 2
+    guardarTrainer()
   elseif e == "PLAYER_LEVEL_UP" then
     if naCidade and arg1 % 2 == 0 then
       C_Timer.After(db.modo == "alttab" and ESPERA.cidade or 0, function() if naCidade then lembretesCidade(arg1) end end)

@@ -5,7 +5,7 @@
 - Changed: arriving in town with many things to do now gives you one bubble with all of them. She waits a few seconds to gather everything, and an open bubble no longer changes while you read it
 - Removed: the reminder next to the quest NPC, since Questie already shows it on the map. She still reminds you when you arrive in the zone, and from time to time in Focus mode
 - Removed: the full health and mana call
-- Changed: the class trainer reminder only comes up in capital cities
+- Changed: the class trainer reminder only comes up where she knows there is one: capital cities and places where this character has already trained
 - Fix: in Focus mode, the reminder on arriving in a zone could stay silent for 15 minutes after a quest was completed
 - Changed: the two modes now feel different. **Focus** insists and repeats. **Alt+Tab** only reminds, each thing once per visit. In both, quest, repair and trainer reminders rest one minute between bubbles, and she drops them if you already did it or left the place
 - Changed: Alt+Tab calls now wait for you. 30 seconds standing still after a flight, 10 seconds without answering an invite, summon, trade or whisper, 10 seconds after crafting ends, and 5 seconds for a ready check or queue. If you react before that, she says nothing

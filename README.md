@@ -9,7 +9,7 @@
 - **Session checklist:** list up to 4 goals when you log in and tick them off on a movable panel.
 - **Suggestions on login:** she looks at your quests, plans, professions and rested XP, and offers up to 3 things to do. One click adds it to the list.
 - **Pull alarm:** 3 seconds idle in combat → red pulsing screen, angry nanny and a loud sound.
-- **Town reminders:** repair, class trainer on even levels (capital cities only), bags almost full.
+- **Town reminders:** repair, class trainer on even levels (in capital cities and where you have trained before), bags almost full.
 - **Forgotten quest turn-ins**: a reminder when you arrive in the zone, with the place. She reads the place from the quest text, and names the exact NPC if you also have [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) installed (optional).
 - **"Still there?"** reminder when standing still in the open world, and an hourly **break** reminder.
 - **Plans:** long-term goals saved per character; send one to today's list with a click.
